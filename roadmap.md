@@ -12,19 +12,27 @@ given per item so parity is legible.
 
 ## M0 — Spike: rendering + federation primitive
 
-Settle the two platform unknowns before committing the architecture. Definition of done:
+Settle the platform unknowns before committing the architecture. **Status: ran against a
+zod ship — the rendering, write-path, and auth decisions are settled (`design.md` §2); one
+empirical confirmation is pending (the Eyre web-login mechanism is not fully documented
+locally — `design.md` §12).** Definition of done:
 
-- [ ] Build a thin vertical slice on a zod ship: one page + one write.
-- [ ] Report what Eyre actually supports: HTML form POSTs vs channel pokes; Sail page
-      serving at clean URLs vs scry paths; whether `@urbit/http-api` is the right client.
-- [ ] Prove the federation primitive: two ships exchanging one catalog row agent-to-agent
-      (remote poke or subscription), and a third ship bootstrapping it by scry.
-- [ ] Decide the rendering approach (Sail vs glob+JS) and record it in `design.md` §2.
+- [x] Report what Eyre actually supports: scry requires an authenticated ship session
+      (unauthenticated → `403 missing`); writes are documented as channel pokes + scry
+      reads; Sail page serving is settled by the docs (scry paths, `%hymn`→`%html`). HTML
+      form POSTs remain undocumented — still open (`design.md` §12).
+- [ ] Build a thin vertical slice on a zod ship: one page + one write. *(The probe agent is
+      written and the desk mechanics are confirmed, but serving the Sail page over an
+      authenticated scry is blocked on the Eyre login mechanism.)*
+- [ ] Prove the federation primitive. *(Downgraded to design-only for now — the wiring is
+      sketched in `design.md` §4; the empirical multi-ship test is deferred.)*
+- [x] Decide the rendering approach (Sail over Eyre scry) and record it in `design.md` §2.
 - [ ] Decide the federation wiring (push/pull/subscribe, bootstrap) and record it in
-      `design.md` §4.
+      `design.md` §4. *(Design-only for now.)*
 
-Outputs: the settled stack section, and a go/no-go on each open question in `design.md`
-§12 that M1 depends on.
+Outputs: the settled stack section (`design.md` §2), and the open questions in `design.md`
+§12 — the form-POST / no-JS write property and the Eyre login mechanism remain; the rest are
+settled or deferred.
 
 ## M1 — Core loop, single ship  *(original M1, minus auth)*
 
