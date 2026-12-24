@@ -1,5 +1,5 @@
 ::  /app/hello/hoon - minimal Gall agent skeleton.
-::  Rename the directory and the docket title when you start a real app.
+::  Rename the directory when you start a real app.
 ::
 ::  Build and test on a dev ship:
 ::    =hello -build-file %/app/hello/hoon

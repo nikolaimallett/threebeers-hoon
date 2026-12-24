@@ -287,7 +287,7 @@ custom-built — deferred, as in the original.)
 
 **Happy path:**
 
-1. Tap **Follow** → row inserted into `follows (follower_id, followee_id)`.
+1. Tap **Follow** → row inserted into `follow (follower_id, followee_id)`.
 2. Button flips to **Unfollow** in place; without JS the form posts and the page comes back
    flipped.
 3. The timeline (widened in M3) includes that ship's check-ins.
@@ -295,7 +295,7 @@ custom-built — deferred, as in the original.)
 
 **Variants:** already following → button shows **Unfollow**; your own profile → no Follow
 button; a private profile → no Follow button unless you already follow (then Unfollow
-stays); not the ship's own user → no Follow button.
+stays).
 
 **Notes:** follows are cross-ship and ride replication (`design.md` §4). Private ships drop
 out of the lists and counts, and cannot be followed; an unfollow always works.
@@ -311,10 +311,12 @@ out of the lists and counts, and cannot be followed; an unfollow always works.
    (`producer`, `name_norm`), and separately producers sharing `name_norm`. Each group is a
    form; the oldest row is picked by default.
 3. Choose the **survivor**; every other row of the group merges into it.
-4. Confirm. Merge: `merged.merged_into = survivor.id`, `merged.active = 0`. Every read
-   resolves through `merged_into` (single-hop). The merge stamps `updated_at` on both rows
-   and **propagates through replication** — a device/ship holding a replaced row drops it.
-5. Same for producers.
+4. Confirm. Merge a drink: `merged.merged_into = survivor.id`, `merged.active = 0`. Every
+   read resolves through `merged_into` (single-hop). The merge stamps `updated_at` on both
+   rows and **propagates through replication** — a device/ship holding a replaced row drops
+   it.
+5. Producers merge the same way minus the `active` flag (they have none): only
+   `merged_into` is set.
 
 **Variants:** survivor is itself already merged → refuse (single-hop). Survivor without
 duplicates → refuse (the tool is limited to detected duplicates). Empty → honest empty

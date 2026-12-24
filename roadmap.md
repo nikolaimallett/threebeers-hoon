@@ -13,7 +13,8 @@ given per item so parity is legible.
 ## M0 — Spike: rendering + federation primitive
 
 Settle the platform unknowns before committing the architecture. **Status: ran against a
-zod ship — the rendering, write-path, and auth decisions are settled (`design.md` §2); one
+zod ship — the rendering and auth decisions are settled (`design.md` §2), and the write
+path is settled for channel pokes (HTML form POSTs remain open, `design.md` §12.1); one
 empirical confirmation is pending (the Eyre web-login mechanism is not fully documented
 locally — `design.md` §12).** Definition of done:
 
