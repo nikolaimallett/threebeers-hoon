@@ -133,9 +133,10 @@ Before shipping any UI screen or component, run it through this audit:
 The rules above are platform-independent; these notes are the Hoon-specific application.
 
 - **Server-rendered first.** The original requires every page to work with JavaScript
-  disabled except the offline features. Whichever rendering the M1 spike picks (Sail or
-  glob+JS), the no-JS path is a hard requirement for the core loop — a check-in form posts
-  normally; it just fails visibly when offline. Do not let a flourish depend on JS.
+  disabled except the offline features. The M0 spike settled the rendering (Sail over Eyre
+  scry, `design.md` §2); the no-JS path is a hard requirement for the core loop — a
+  check-in form posts normally; it just fails visibly when offline. Do not let a flourish
+  depend on JS.
 - **The activity grid is server-rendered.** The profile's GitHub-style activity grid is a
   plain HTML/CSS grid of day-cells — no chart library, no canvas. It is the one place a
   "visualization" is motivated (it communicates check-in activity over time); keep it that

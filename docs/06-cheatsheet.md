@@ -117,8 +117,9 @@ on-peek: (unit (unit cage))
 ## Dojo
 
 ```
-|commit %desk             create/commit a desk
-|mount %desk              mount it
+|new-desk %desk           create a desk
+|mount %desk              mount it (dir appears in the pier)
+|commit %desk             register files in the desk
 -build-file %/lib/foo/hoon  build with imports
 -test                     run unit tests
 Ctrl+C                    kill a runaway loop

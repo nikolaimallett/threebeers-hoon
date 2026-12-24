@@ -3,9 +3,9 @@
 A self-hostable, **federated** alternative to Untappd. Every user is a Urbit ship;
 ships replicate a shared drink catalog and a social graph over the network, so booze
 tracking is networked and decentralized rather than tied to one server. Server-rendered
-pages (rendering approach settled by an M1 spike), deployed as a desk synced to a ship.
-Offline tolerance is **deferred** — this plan reaches functional parity with the original
-'s M1–M4 + 0.6.0 feature set first.
+pages (rendering approach settled by the M0 spike), deployed as a desk synced to a ship.
+Offline tolerance is **deferred** — this plan reaches functional parity with the
+original's M1–M4 + 0.6.0 feature set first.
 
 This file is the contract. `flows.md` elaborates it at the screen level; `roadmap.md`
 sequences the work; `ui.md` carries the UI rules. Read §4, §5, and §6 before changing
@@ -295,7 +295,7 @@ adaptation:
 
 - **Desk sync to a ship.** No Docker, no compose, no volume. The repo *is* the desk; sync
   it to a dev (zod) or live ship and it runs (`README.md` dev loop: `urbit -F zod`,
-  `|commit %threebeers`, rsync, `-build-file`, `|reload`).
+  `|new-desk` + `|mount`, rsync, `|commit`, `-build-file`).
 - **Backups:** copying the ship's data is the successor to "copy the volume." The exact
   mechanism (vase export / ship data copy) is an open question (§12).
 - **Config:** Urbit has no `.env`/env-var config the way the original did. Operator

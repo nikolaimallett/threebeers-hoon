@@ -114,7 +114,9 @@ The agent's state is pinned legs inside the door, changed with `^_`/`%=`:
 
 ```hoon
 # dojo, on a dev ship:
-> |commit %mydesk          # create the desk (or sync an existing one)
+> |new-desk %mydesk        # create the desk
+> |mount %mydesk           # mount it so files can be added
+> |commit %mydesk          # register files synced into the desk
 > =agent -build-file %/app/hello/hoon
 > (help agent)
 ```
@@ -141,8 +143,9 @@ mar/<name>.hoon    (flat mark files)
 - `enjs`/`dejs` style converters: `+enjs` encodes Hoon -> JSON cord, `+dejs`
   decodes with crash-on-bad; unit-returning variants exist (see
   `docs/upstream/hoon/zuse/2d_6.md`, `2d_7.md`).
-- A `/mar` file converts between a mark and its Hoon type (`+grow` grabs,
-  `+grab`? - see app-school-full-stack/4-marks.md; verify names).
+- A `/mar` file converts between a mark and its Hoon type: `+grow` converts *from*
+  the mark to another; `+grab` converts *to* the mark from another
+  (app-school-full-stack/4-marks.md).
 - Web frontends talk to agents through Eyre channels; the JS side uses
   `@urbit/http-api`.
 

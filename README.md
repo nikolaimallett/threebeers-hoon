@@ -48,15 +48,20 @@ Build a throwaway ship and sync this desk into it:
 # 1. create a fake (zod) ship - no networking, instant
 urbit -F zod
 
-# 2. in the dojo, create a desk named after your repo
+# 2. in the dojo, create a desk named after your repo, then mount it
+#    (mounting is what makes the desk directory appear in the pier)
+|new-desk %mydesk
+|mount %mydesk
+
+# 3. sync the repo into the desk directory inside the pier. --delete
+#    removes stale files but must not touch what |new-desk made:
+#    sys.kelvin and mar/ are the desk's minimum - it needs them to mount.
+rsync -a --delete ./ ~/.urbit/zod/mydesk/ --exclude .git \
+    --exclude sys.kelvin --exclude mar
+
+# 4. in the dojo, register the synced files, then build and test
 |commit %mydesk
-
-# 3. sync the repo into the ship's desk directory
-rsync -a --delete ./  ~/.urbit/mydesk/ --exclude .git
-
-# 4. in the dojo, build and test
 -build-file %/app/hello/hoon
-|reload %mydesk
 ```
 
 Notes:

@@ -22,8 +22,7 @@ the contract and `roadmap.md` for the sequence.
 These cause crashes, data loss, or security failures if violated:
 
 - **LF line endings only.** Never write CRLF into any `.hoon` file; the parser rejects
-  it. (Note: the repo's `.gitattributes` currently carries a `.txt` suffix and is inert
-  — enforce LF by hand until that is fixed.)
+  it. The repo's `.gitattributes` forces LF on checkout; do not let editors override it.
 - **No blank lines in `.hoon` files.** Hoon has no blank-line syntax. Where a blank
   line would help readability, use a line containing only `::`. Never put two `::`-only
   lines in a row.
@@ -65,10 +64,12 @@ The dev loop runs against a fake (zod) ship — no networking, instant:
 ```sh
 urbit -F zod                                  # 1. create a throwaway ship
 # in the dojo:
-|commit %threebeers                           # 2. create the desk
-# sync the repo into the ship's desk directory (rsync, excluding .git)
--build-file %/app/threebeers/hoon              # 3. build the agent
-|reload %threebeers                            # 4. reload it
+|new-desk %threebeers                         # 2. create the desk
+|mount %threebeers                            # 3. mount it (desk dir appears in the pier)
+# sync the repo into the desk dir - rsync, excluding .git, sys.kelvin and
+# mar (the files |new-desk made; see README for the full command)
+|commit %threebeers                           # 4. register the synced files
+-build-file %/app/hello/hoon                   # 5. build the agent skeleton
 ```
 
 - The dojo does not evaluate Ford runes (`/-`, `/+`, ...) directly. Build a file with the
