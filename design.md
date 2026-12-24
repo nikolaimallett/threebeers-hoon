@@ -1,0 +1,349 @@
+# Design: threebeers (Hoon)
+
+A self-hostable, **federated** alternative to Untappd. Every user is a Urbit ship;
+ships replicate a shared drink catalog and a social graph over the network, so booze
+tracking is networked and decentralized rather than tied to one server. Server-rendered
+pages (rendering approach settled by an M1 spike), deployed as a desk synced to a ship.
+Offline tolerance is **deferred** — this plan reaches functional parity with the original
+'s M1–M4 + 0.6.0 feature set first.
+
+This file is the contract. `flows.md` elaborates it at the screen level; `roadmap.md`
+sequences the work; `ui.md` carries the UI rules. Read §4, §5, and §6 before changing
+them — changing the contract requires updating this doc in the same commit.
+
+---
+
+## 1. Goals and non-goals
+
+### Goals
+
+- Users track what they drink across categories: beer, cider, wine, mead, spirits, and
+  craft pop — search a catalog, add drinks, log check-ins with rating, note, venue, tags.
+- **Ship identity:** every user is a Urbit ship. No usernames, no passwords, no signup
+  form, no session table. A profile is a ship; "logging in" is the ship's own identity.
+- **Federation:** ships replicate a shared catalog (drinks, producers, tags) and a social
+  graph (follows). Networked, decentralized booze tracking is an explicit goal — this is
+  the one place the Hoon version deliberately goes *beyond* the original.
+- Self-hosters sync one desk to one ship; the app is a Gall agent whose state lives in a
+  vase. Backups = copying the ship's data.
+- Buildable incrementally by AI coding agents with minimal boilerplate.
+
+### Non-goals (for now)
+
+- No native mobile apps.
+- No geo/maps features; venue stays free text.
+- No importers except Untappd export (nice-to-have, later).
+- No monetization.
+- **Offline / PWA deferred** — the SQLite-WASM local catalog, outbox, and service worker
+  are sketched in §7 but not built in this plan.
+- **M5 (barcode + external sources) deferred** — it is only sketched in the original.
+
+## 2. Stack (decided — do not substitute)
+
+- **Hoon on Urbit.** One Gall agent (`app/threebeers/hoon`) holds all application state.
+  State persists in a `$vase` via `+on-save` / `+on-load`, versioned so an upgrade can
+  migrate it — the vase is the successor to SQLite + Alembic: there is no database file
+  and no migration tool, only a versioned state mold and a branch in `+on-load`.
+- **Rendering — pending the M1 spike.** Two candidates, both documented locally:
+  - **Sail** (`docs/upstream/hoon/sail.md`): compose HTML in Hoon inside the agent,
+    render with `+en-xml:html`, serve as `%html` / `%hymn`. Closest to the original's
+    server-rendered Jinja2 pages.
+  - **Static glob + JS** (the `app-school-full-stack` pattern): a JS front-end talking to
+    the agent over Eyre channels/scry. Idiomatic, but drops "works with JS disabled."
+  The spike builds one page + one write against a zod ship and reports which Eyre actually
+  supports (see §12) before this is settled.
+- **Transport: Eyre**, the HTTP server vane. Documented browser interface is the channel
+  system (JSON pokes + subscriptions over SSE, via `@urbit/http-api`) and scry
+  (`GET /~/scry/{agent}{path}.{mark}`). Whether HTML form POSTs reach an agent is *not*
+  documented locally — flagged in §12, settled by the spike.
+- **Federation transport: Gall ship-to-ship.** Remote pokes, remote subscriptions, and
+  remote scry over Ames (encrypted, authenticated — the `.src` ship in `$bowl` is trusted,
+  per `app-school/7-sur-and-marks.md`). No custom wire protocol.
+- **Offline: deferred.** See §7.
+
+### Hard rules for agents
+
+These come from the repo's `AGENTS.md` (the Hoon rules, which take precedence) and are
+repeated here so the contract and the rules live together:
+
+- LF line endings only; no blank lines in `.hoon` (use a `::`-only line); never abbreviate
+  names; indentation is semantic.
+- **Don't invent formulas.** Only stdlib formulas findable in `docs/02-standard-library.md`
+  or `docs/upstream/hoon/stdlib*`. If something needed is not in the local docs, **say so**
+  rather than guessing. Several things this plan needs are not in the local docs — they are
+  collected in §12 as open questions, not resolved by invention.
+- No SSR frameworks on the client. No React/Svelte/Vue. Keep custom JS small and single
+  purpose (this matters only once the offline/glob work lands).
+
+## 3. Architecture overview
+
+- Each ship runs the desk; the Gall agent **is** the app. There is no separate server
+  process and no Docker.
+- The agent holds: the ship's **profile** (display name, private flag), the **replicated
+  catalog** (drinks, producers, tags), the ship's **check-ins**, the **social graph**
+  (follows, both directions), and replicas of followed ships' check-ins.
+- **Every ship is a replica.** There is no single source of truth — contrast the original,
+  where one instance held the only copy. A write on one ship propagates to the ships that
+  hold the catalog and to the ships that follow its author. Convergence is made possible,
+  not lucky: rows are append-only with client-generated ids, deletes are tombstones, and
+  merges are `merged_into` pointers (§4). This is the original's conflict-avoidance
+  discipline, carried from one instance to the network.
+- Browser clients talk to **their own ship** over Eyre. A client never talks to another
+  ship directly; federation happens agent-to-agent.
+- The catalog is shared, so catalog rows (drinks, producers, tags) carry a `created_by`
+  ship and survive the author leaving — the original's "the id dangles, render a deleted
+  user" rule carries over verbatim.
+
+```
+[ship A agent] <--Gall pokes/subscriptions/scry over Ames--> [ship B agent]
+      |                                                              |
+   Eyre (channels/scry)                                          Eyre
+      |                                                              |
+[browser on A]                                                [browser on B]
+```
+
+## 4. Identity and federation
+
+### Identity
+
+- The ship (`@p`) is the user. There is no `users` table, no `sessions` table, no signup,
+  no password hashing, no CSRF token for login (there is no login form). A profile is a
+  ship with an optional display name and a private flag.
+- Browser access to a ship's app is gated by the ship's own web login code — that is Urbit's
+  mechanism, not something the app reimplements. The app's own "am I logged in" question is
+  answered by the ship identity the request arrives with.
+- **Admin** is remapped: there are no app accounts to manage, so the original's admin area
+  (user list, password reset, promote, account deletion) mostly dissolves. What survives is
+  the ship owner managing their own instance (profile, import) and the **merge tool** —
+  catalog dedupe is still useful per-ship and propagates through replication (§5). Whether
+  merge is "admin-only" or open-to-all-catalog-writers is an open question (§12).
+
+### Federation: replicated catalog + social graph
+
+Every ship holds the full catalog and the social graph. The replication model:
+
+- **What rides replication:** catalog rows (drinks, producers, tags), the social graph
+  (follows), and check-ins. A check-in rides to the ships that follow its author; catalog
+  rows and follows ride network-wide (every ship holds them).
+- **How it moves (sketch, mechanics are milestone work):** Gall ship-to-ship. A write on
+  ship A is pushed to its peers (remote poke / subscription fact) and/or pulled by peers
+  (remote scry). A new ship bootstraps by scriing a seed ship for the full catalog, then
+  subscribes for updates. **Exact push-vs-pull wiring, peer discovery, and the bootstrap
+  contract are open (§12) and are the first things the federation milestone settles.**
+- **Conflict avoidance (the original's discipline, carried over):**
+  - Ids are client-generated (UUIDv7 or ULID) so an offline-or-remote creation needs no
+    round-trip and two ships never mint the same id.
+  - Rows are append-only. Deletes are tombstones (`deleted`), never hard deletes.
+  - Merges are `merged_into` pointers; every read resolves through them (single-hop).
+  - Edits stamp `updated_at`, so a delta/delta-catchup can carry them.
+  With these in place, two ships applying the same set of rows converge to the same state
+  regardless of order — which is what makes "every ship is a replica" safe.
+- **Private ships:** a private ship's check-ins leave other ships' surfaces (timeline,
+  other viewers' drink pages and the tags they carry, the profile's check-ins/grid/stats).
+  The self-view never changes. Private ships drop out of follower/following lists and
+  counts, and cannot be followed — the same rules as the original, ship-to-ship.
+
+### What is explicitly new vs. the original
+
+The original had **no** federation (single source of truth per instance was a non-goal).
+Everything in this section is new design space. It is kept as deliberately small as the
+problem allows: no CRDT library, no conflict resolution — append-only + client-generated
+ids + tombstones + merge pointers are the whole concurrency story.
+
+## 5. Data model
+
+Molds live in `sur/`. The mapping from the original's SQL tables is one-to-one except
+where identity changed. IDs: client-generated UUIDv7/ULID atoms for user-created rows;
+server/agent-generated rows use the same scheme. Timestamps: UTC. Categories: `beer`,
+`cider`, `wine`, `mead`, `spirits`, `pop` (a validated `$tas`/aura; adding a category is a
+code change).
+
+```
+profile                       :: per-ship; replaces `users` minus identity columns
+  ship            @p          :: the ship is the user (no username/password/is_admin)
+  display_name    $:(may @t)  :: optional, editable
+  private         ?           :: private account flag
+  created_at      @da
+
+producer                      :: brewery/winery/distillery/meadery/cidery/popmaker/other
+  id              @           :: client-generated
+  name            @t
+  name_norm       @t          :: lowercased, punctuation-stripped
+  kind            _kind       :: brewery|cidery|winery|meadery|distillery|popmaker|other
+  location        $:(may @t)
+  notes           $:(may @t)
+  created_by      @p          :: no FK on purpose; rows survive account deletion
+  created_at      @da
+  updated_at      $:(may @da) :: stamped on create, bumped on edit; delta reads it
+  merged_into     $:(may @)   :: merge pointer
+  :: M5 provenance (deferred): barcode, source, external_id
+
+drink
+  id              @
+  name            @t
+  name_norm       @t
+  producer_id     @
+  category        _category
+  style           $:(may @t)
+  abv             $:(may @rd)
+  vintage         $:(may @ud) :: wine/mead year
+  details         $:(may @t)  :: JSON-ish free-form extras, not queried
+  notes           $:(may @t)
+  created_by      @p
+  created_at      @da
+  updated_at      $:(may @da)
+  merged_into     $:(may @)
+  active          ?           :: 0 = hidden/merged
+
+checkin
+  id              @           :: client-generated
+  user_id         @p          :: the ship; no FK on purpose (deleted ship => "deleted user")
+  drink_id        @
+  rating          $:(may @ud) :: 0-10, the doubled half-step (7 == 3.5); 0 is the floor; NULL = none
+  note            $:(may @t)
+  venue           $:(may @t)
+  created_at      @da         :: when the user drank it
+  logged_at       @da         :: when the row was created
+  deleted         ?           :: tombstone; rows are never hard-deleted or edited
+  imported_from   $:(may @t)  :: 'untappd' marker
+  source_checkin_id $:(may @) :: idempotent-import dedupe key
+
+tag
+  id              @
+  name            @t
+  name_norm       @t
+  created_by      @p
+  created_at      @da
+
+checkin_tag                   :: join; tags attach to check-ins, not catalog rows
+  checkin_id      @
+  tag_id          @
+
+follow                      :: cross-ship
+  follower_id     @p
+  followee_id     @p
+  created_at      @da
+```
+
+Notes carried from the original:
+
+- **Uniqueness intent:** one live producer per `name_norm`; one active drink per
+  (`producer_id`, `name_norm`); one tag per `name_norm`. Enforced in one centralized dedupe
+  routine that create/merge/sync/import all call, so a barcode criterion (M5) is a
+  one-place change later. The original backed these with partial unique indexes; the Hoon
+  version enforces them in the dedupe routine (there are no SQL indexes).
+- **Merge semantics:** merging A into B sets `A.merged_into = B.id`, `A.active = 0`
+  (drinks) / `merged_into` set (producers). Check-ins keep pointing at A; every read
+  resolves through `merged_into` (single-hop). The merge stamps `updated_at` on both rows.
+  The merge tool refuses to merge into a row that is itself merged.
+- **Tags attach to check-ins** (the moment a drink was logged, not the catalog row), per
+  the original's 0.6.0 move. Producers are not tagged. The catalog is shared, so tags are
+  global, not per-ship.
+- **Deleted accounts keep their check-ins, anonymized:** a check-in from a ship that has
+  left renders under a "deleted user" placeholder with no profile link.
+
+## 6. Server API
+
+The original split HTML routes (Jinja2) from a JSON API. The Hoon version keeps that
+split, mapped onto Eyre:
+
+- **Pages** — Sail-composed HTML (or the glob, per the spike). Route set mirrors the
+  original's public/authenticated split, minus the auth routes that identity removed:
+  - Public: `GET /drinks`, `GET /drinks/{ref}`, `GET /producers`, `GET /producers/{ref}`,
+    `GET /search`, `GET /tags`, drink/producer detail with `?page=` load-more.
+  - Ship-authenticated (the ship's own identity): timeline `GET /`, profile `GET /u/{ship}`,
+    check-in detail + delete, check-in form + submit, drink/producer create + edit,
+    settings (display name, private toggle), follow/unfollow, follower/following lists,
+    merge tool, Untappd import.
+  - There is **no** signup/login/logout route set — identity is the ship.
+- **Reads** — scry: `GET /~/scry/threebeers/{path}.{mark}`. The mark must carry a `+mime`
+  arm (per `app-school-full-stack/5-eyre.md`).
+- **Writes** — channel pokes with JSON marks (`mar/`), or HTML form POSTs **if** the spike
+  verifies Eyre accepts them (§12). State-changing writes carry the same CSRF caution as
+  the original *if* form POSTs are used; channel pokes are authenticated by the ship
+  session, so the CSRF story changes with the rendering choice.
+- **Marks (`mar/`)** — JSON conversion for the API shapes: catalog rows, check-ins, the
+  changes/delta shape, the snapshot shape (when offline lands). One mark per wire shape,
+  mirroring the original's JSON API.
+- **Federation API** — remote pokes/subscriptions/scry for replication (§4). These are
+  agent-to-agent marks, distinct from the browser-facing ones.
+
+### Sync rules (carried from the original)
+
+- The client outbox (when offline lands) flushes oldest-first; a rejected item is resolved
+  drink-exists → re-post-the-drink-first → mark `stuck`, never dropped.
+- The server never mutates client-generated ids.
+- Re-posting an id you own is an accepted no-op (idempotent); an id owned by someone else
+  is refused.
+
+## 7. Offline contract — deferred (sketch only)
+
+Deferred out of this plan. When built, it carries the original's contract with one
+adaptation:
+
+- The snapshot is served as **JSON**, not a prebuilt SQLite file — building a SQLite binary
+  from Hoon is impractical, and the client can load JSON into SQLite-WASM itself.
+- Everything else carries: SQLite-WASM local catalog in a Web Worker (OPFS refuses the main
+  thread), an IndexedDB outbox that never silently drops, a `venues` mirror, a service
+  worker with network-first navigations, and `/api/changes`-style deltas.
+- The outbox/sync logic gets explicit tests for the offline cases (re-post, stuck,
+  tombstone), as in the original.
+
+## 8. Deployment
+
+- **Desk sync to a ship.** No Docker, no compose, no volume. The repo *is* the desk; sync
+  it to a dev (zod) or live ship and it runs (`README.md` dev loop: `urbit -F zod`,
+  `|commit %threebeers`, rsync, `-build-file`, `|reload`).
+- **Backups:** copying the ship's data is the successor to "copy the volume." The exact
+  mechanism (vase export / ship data copy) is an open question (§12).
+- **Config:** Urbit has no `.env`/env-var config the way the original did. Operator
+  settings (e.g. the admin/bootstrap ship for federation) live in the desk or the agent's
+  state. How much config the app needs at all is itself shaped by the federation design.
+
+## 9. PWA — deferred
+
+Manifest, service-worker shell caching, and the install prompt are deferred with offline.
+The original's PWA requirements (installable on iOS 17+/Android Chrome, Lighthouse
+installability) are noted here so they are not forgotten, not built.
+
+## 10. Milestones
+
+See `roadmap.md`. Summary: M0 spike → M1 core loop (single ship) → M2 catalog replication
+→ M3 social graph + merge + import + the non-offline 0.6.0 features. Offline, PWA, and M5
+(barcode) are deferred.
+
+## 11. Conventions for coding agents
+
+- `AGENTS.md` is the rules file and **takes precedence** for anything Hoon-specific. It is
+  to be a merge of the Hoon template rules (already present) and the project conventions
+  from the original `AGENTS.md` — the merge is the first roadmap item.
+- Read `design.md` §4/§5/§6 before changing them; changing the contract requires updating
+  this doc in the same commit (the standing rule).
+- Tests: Hoon `-test` threads (see `docs/05-debugging.md`). Every endpoint/arm gets a test;
+  the federation cases (re-post, stuck, tombstone, merge convergence) get tests explicitly,
+  mirroring the original's offline-case testing.
+- Do not introduce: invented Hoon formulas, blank lines in `.hoon`, CRLF, npm/bundlers, or
+  a CSS framework with a build step.
+
+## 12. Platform constraints and open questions
+
+Collected here per the `AGENTS.md` rule — say so rather than invent. These are **not**
+resolved by this plan; several are the first things their milestone settles.
+
+1. **HTML form POSTs over Eyre.** The local docs document writes as channel pokes (JSON),
+   not HTML form POSTs. Whether a browser can POST a form to an agent and get HTML back is
+   unverified. **M1 spike** settles it; it decides the rendering approach and the CSRF story.
+2. **Sail page serving at clean URLs.** Sail renders `%hymn`/`%elem`, and Eyre converts to
+   `%html` "if requested through Eyre's scry interface" — i.e. scry paths, not necessarily
+   clean `/drinks/...` URLs. Whether clean-URL routing exists is unverified. **M1 spike.**
+3. **Eyre vane reference not fully vendored.** `docs/upstream/urbit-os/kernel/` carries only
+   `clay` and `gall`; the full Eyre vane docs are not local. Anything Eyre-specific beyond
+   the `app-school-full-stack` chapters must be verified against docs.urbit.org or flagged.
+4. **Federation mechanics.** Push-vs-pull wiring, peer discovery (how a ship learns about
+   the network), and the bootstrap contract (how a new ship gets the full catalog) are open.
+   The first federation milestone settles them; §4 sketches the constraints they must meet.
+5. **Merge-tool audience.** With no app accounts, is the merge tool ship-owner-only, or
+   open to any catalog writer (since merges propagate)? Open.
+6. **Backup mechanism.** Copying the vase / ship data — the exact supported path is open.
+7. **Password hashing.** Moot — ship identity means no passwords. Recorded so the earlier
+   concern (no argon2/PBKDF2 in stdlib, only the SHA-256 family) is not revisited.

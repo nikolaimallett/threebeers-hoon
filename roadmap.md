@@ -1,0 +1,109 @@
+# Roadmap: threebeers (Hoon)
+
+Planned work to reach functional parity with the original's M1–M4 + 0.6.0 feature set,
+plus the federation work that is new design space. Each milestone ends in a working,
+committed state with tests passing — the standing rule. Offline, PWA, and M5 (barcode) are
+deferred (see `design.md` §7/§9 and the shelf below).
+
+Milestone numbers are the Hoon plan's own; the mapping to the original's milestones is
+given per item so parity is legible.
+
+---
+
+## M0 — Spike: rendering + federation primitive
+
+Settle the two platform unknowns before committing the architecture. Definition of done:
+
+- [ ] Build a thin vertical slice on a zod ship: one page + one write.
+- [ ] Report what Eyre actually supports: HTML form POSTs vs channel pokes; Sail page
+      serving at clean URLs vs scry paths; whether `@urbit/http-api` is the right client.
+- [ ] Prove the federation primitive: two ships exchanging one catalog row agent-to-agent
+      (remote poke or subscription), and a third ship bootstrapping it by scry.
+- [ ] Decide the rendering approach (Sail vs glob+JS) and record it in `design.md` §2.
+- [ ] Decide the federation wiring (push/pull/subscribe, bootstrap) and record it in
+      `design.md` §4.
+
+Outputs: the settled stack section, and a go/no-go on each open question in `design.md`
+§12 that M1 depends on.
+
+## M1 — Core loop, single ship  *(original M1, minus auth)*
+
+Ship identity replaces the whole auth stack: no signup, no login, no sessions, no password
+hashing, no CSRF-for-login. What remains is the drink-tracking core, on one ship.
+
+- [ ] Desk + agent skeleton: `app/threebeers/hoon`, versioned state mold in `sur/`,
+      `+on-save`/`+on-load` with a version branch (the vase is the migration story).
+- [ ] Molds: `profile`, `producer`, `drink`, `checkin`, `tag`, `checkin_tag`, `follow`
+      (`design.md` §5).
+- [ ] Centralized dedupe routine (one live producer per `name_norm`; one active drink per
+      (`producer_id`, `name_norm`); one tag per `name_norm`) — called by create/merge/import.
+- [ ] Catalog: create/edit drink + producer, category, dedupe, merge pointers.
+- [ ] Check-ins: half-step rating (0–10 doubled), note, venue, tags-attached-to-checkin,
+      tombstone delete, owner-only delete.
+- [ ] Timeline (self-only at this stage), profile (check-ins + unique-drink count +
+      activity grid), search (drinks + producers, category filter).
+- [ ] Drink/producer/check-in detail pages, tag-filtered indexes, load-more.
+- [ ] Settings: display name, private toggle.
+- [ ] **AGENTS.md merge** (first item): Hoon template rules take precedence; project
+      conventions from the original `AGENTS.md` folded in.
+- [ ] Tests: every endpoint/arm; dedupe + rating boundary cases; tombstone.
+
+Parity note: the original's signup/login/session/admin-area flows are **removed**, not
+ported — identity is the ship. The admin area's surviving piece (merge tool) lands in M3.
+
+## M2 — Catalog replication  *(new: federation, part 1)*
+
+Every ship holds the full catalog and keeps it current. This is the first half of the
+federation goal and the foundation the social graph rides on.
+
+- [ ] Replication of catalog rows (drinks, producers, tags) agent-to-agent, per the wiring
+      settled in M0.
+- [ ] Bootstrap: a new ship acquires the full catalog (scry a seed / subscribe + replay).
+- [ ] Convergence guarantees: append-only + client-generated ids + tombstones + merge
+      pointers, so two ships applying the same rows converge regardless of order.
+- [ ] Merge propagation: a merge on one ship resolves reads on every ship.
+- [ ] Tests: re-post, stuck, tombstone, and merge-convergence cases explicitly (the
+      original's offline-case testing, applied to federation).
+
+## M3 — Social graph, community, and the non-offline 0.6.0 features  *(original M4 + 0.6.0)*
+
+- [ ] **Follows** (cross-ship): follow/unfollow, follower/following lists, profile counts.
+- [ ] **Feed**: timeline widened to followed ships + self.
+- [ ] **Private ships**: check-ins leave other ships' surfaces; drop out of lists/counts;
+      cannot be followed; self-view unchanged.
+- [ ] **Merge tool**: worklist of detected duplicates, survivor pick, every read resolves
+      through the merge. (Audience per `design.md` §12.5.)
+- [ ] **Untappd import**: JSON + CSV, preview/confirm under a one-shot token, idempotent
+      re-imports, the "imported" badge. Imported rows replicate.
+- [ ] **Tags-on-check-ins** read surfaces: tags page counts check-ins; timeline `?tag=`;
+      search/drink filters narrow to drinks having a check-in with the tag.
+- [ ] Tests: follows, private-account surfaces, merge, import idempotency.
+
+Parity note: the original's 0.6.0 "offline venue suggestions" and "network-first service
+worker / UI refresh" are offline-adjacent and **defer with offline** (shelf below). The
+remaining 0.6.0 items (tags-on-check-ins, private accounts) land here.
+
+---
+
+## Deferred (the shelf)
+
+Not in this plan; recorded so they are not lost.
+
+- **Offline contract** (original M3 + the offline half of 0.6.0): SQLite-WASM local
+  catalog + FTS5, IndexedDB outbox, `venues` mirror, service worker, JSON snapshot +
+  deltas. Sketch in `design.md` §7. When built, the snapshot is JSON, not a SQLite file.
+- **PWA** (original M2): manifest, service-worker shell caching, install prompt,
+  Lighthouse installability. Deferred with offline.
+- **M5 — barcode + external sources**: barcode scanning, external-source proxy, provenance
+  fields, barcode dedupe criterion. Only sketched in the original; deferred here too.
+- **Docker deployment**: replaced by desk sync; not coming back.
+
+## Cross-cutting — releases
+
+Cutting a release is one commit: bump the version, write the `CHANGELOG.md` entry (newest
+first, hand-written and plain — what a user can notice plus anything an operator must do),
+and — once the service worker exists — bump its `VERSION` when the app shell changed.
+
+Standing rule: each milestone ends in a working, committed state with tests passing. The
+contract docs (`design.md` §4/§5/§6, `flows.md`) are amended in the same commits as the
+code — the standing rule.
