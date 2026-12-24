@@ -1,0 +1,260 @@
+> For the complete documentation index, see [llms.txt](https://docs.urbit.org/llms.txt). Markdown versions of documentation pages are available by appending `.md` to page URLs; this page is available as [Markdown](https://docs.urbit.org/build-on-urbit/app-school/2-agent.md). Agents can also search and read this documentation through its [MCP server](https://docs.urbit.org/~gitbook/mcp).
+
+# 2. The Agent Core
+
+Guide to Gall agent structure and core concepts.
+
+In this lesson we'll look at the basic type and structure of a Gall agent.
+
+A Gall agent is a door with exactly ten arms. Each arm is responsible for handling certain kinds of events that Gall feeds in to the agent. A door is just a core with a sample - it's made with the [barcab](https://docs.urbit.org/hoon/rune/bar.md#barcab) rune (`|_`) instead of the usual [barcen](https://docs.urbit.org/hoon/rune/bar.md#barcen) rune (`|%`).
+
+## The ten arms <a href="#the-ten-arms" id="the-ten-arms"></a>
+
+We'll discuss each of the arms in detail later. For now, here's a quick summary. The arms of an agent can be be roughly grouped by purpose:
+
+### State management <a href="#state-management" id="state-management"></a>
+
+These arms are primarily for initializing and upgrading an agent.
+
+1. `+on-init`: Handles starting an agent for the first time.
+2. `+on-save`: Handles exporting an agent's state, typically as part of the upgrade process but also when suspending, uninstalling and debugging.
+3. `+on-load`: Handles loading a previously exported agent state, typically as part of the upgrade process but also when resuming or reinstalling an agent.
+
+### Request handlers <a href="#request-handlers" id="request-handlers"></a>
+
+These arms handle requests initiated by outside entities, e.g. other agents, HTTP requests from the frontend, etc.
+
+4. `+on-poke`: Handles one-off requests, actions, etc.
+5. `+on-watch`: Handles subscription requests from other entities.
+6. `+on-leave`: Handles unsubscribe notifications from other, previously subscribed entities.
+
+### Response handlers <a href="#response-handlers" id="response-handlers"></a>
+
+These two arms handle responses to requests our agent previously initiated.
+
+7. `+on-agent`: Handles request acknowledgements and subscription updates from other agents.
+8. `+on-arvo`: Handles responses from vanes.
+
+### Scry handler <a href="#scry-handler" id="scry-handler"></a>
+
+9. `+on-peek`: Handles local read-only requests.
+
+### Failure handler <a href="#failure-handler" id="failure-handler"></a>
+
+10. `+on-fail`: Handles certain kinds of crash reports from Gall.
+
+## Bowl <a href="#bowl" id="bowl"></a>
+
+The sample of a Gall agent door is always a `$bowl:gall`. Every time an event triggers the agent, Gall populates the bowl with things like the current date-time, fresh entropy, subscription information, which ship the request came from, etc, so that all the arms of the agent have access to that data. For the exact structure and contents of the bowl, have a read through [its entry in the Gall vane types documentation](https://docs.urbit.org/urbit-os/kernel/gall/data-types.md#bowl).
+
+One important thing to note is that the bowl is only repopulated when there's a new Arvo event. If a local agent or web client were to send multiple messages to your agent at the same time, these would all arrive in the same event. This means if your agent depended on a unique date-time or entropy to process each message, you could run into problems if your agent doesn't account for this possibility.
+
+## State <a href="#state" id="state"></a>
+
+If you've worked through [Hoon School](https://docs.urbit.org/build-on-urbit/hoon-school.md), you may recall that a core is a cell of \[battery payload]. The battery is the core itself compiled to Nock, and the payload is the subject which it operates on.
+
+For an agent, the payload will at least contain the bowl, the usual Hoon and `/sys/zuse.hoon` standard library functions, and the **state** of the agent. For example, if your agent were for an address book app, it might keep a `+map` of ships to address book entries. It might add entries, delete entries, and modify entries. This address book `+map` would be part of the state stored in the payload.
+
+## Transition function <a href="#transition-function" id="transition-function"></a>
+
+If you recall from the prologue, the whole Arvo operating system works on the basis of a simple transition function `(event, oldState) -> (effects, newState)`. Gall agents also function the same way. Eight of an agent's ten arms produce `(quip card _this)`, a cell of:
+
+* **Head**: A list of effects called `$card`s (which we'll discuss later).
+* **Tail**: A new agent core, possibly with a modified payload.
+
+It goes something like this:
+
+1. An event is routed to Gall.
+2. Gall calls the appropriate arm of the agent, depending on the kind of event.
+3. That arm processes the event, returning a list `$card`s to be sent off, and the agent core itself with a modified state in the payload.
+4. Gall sends the `$card`s off and saves the modified agent core.
+5. Rinse and repeat.
+
+## Virtualization <a href="#virtualization" id="virtualization"></a>
+
+When a crash occurs in the kernel, the system usually aborts the computation and discards the event as though it never happened. Gall on the other hand virtualizes all its agents, so this doesn't happen. Instead, when a crash occurs in an agent, Gall intercepts the crash and takes appropriate action depending on the kind of event that caused it. For example, if a poke from another ship caused a crash in the `+on-poke` arm, Gall will respond to the poke with a "nack", a negative acknowledgement, telling the original ship the poke was rejected.
+
+What this means is that you can intentionally design your agent to crash in cases it can't handle. For example, if a poke comes in with an unexpected `$mark`, it crashes. If a permission check fails, it crashes. This is quite different to most programs written in procedural languages, which must handle all exceptions to avoid crashing.
+
+## Example <a href="#example" id="example"></a>
+
+Here's about the simplest valid Gall agent:
+
+```hoon
+|_  =bowl:gall
+++  on-init   `..on-init
+++  on-save   !>(~)
+++  on-load   |=(vase `..on-init)
+++  on-poke   |=(cage !!)
+++  on-watch  |=(path !!)
+++  on-leave  |=(path `..on-init)
+++  on-peek   |=(path ~)
+++  on-agent  |=([wire sign:agent:gall] !!)
+++  on-arvo   |=([wire sign-arvo] !!)
+++  on-fail   |=([term tang] `..on-init)
+--
+```
+
+This is just a dummy agent that does absolutely nothing - it has no state and rejects all messages by crashing. Typically we'd cast this to an `+agent:gall`, but in this instance we won't so it's easier to examine its structure in the dojo. We'll get to what each of the arms do later. For now, we'll just consider a few particular points.
+
+Firstly, note its structure - it's a door (created with `|_`) with a sample of `$bowl:gall` and the ten arms described earlier. The `=bowl:gall` syntax simply means `bowl=bowl:gall` (see [`$=` irregular syntax](https://docs.urbit.org/hoon/irregular.md#buctis)).
+
+Secondly, you'll notice some of the arms return:
+
+```hoon
+`..on-init
+```
+
+A backtick at the beginning is an irregular syntax meaning "prepend with null", so for example, in the dojo:
+
+```
+> `50
+[~ 50]
+```
+
+The next part has `..on-init`, which means "the subject of the `+on-init` arm". The subject of the `+on-init` arm is our whole agent. In the [transition function](#transition-function) section we mentioned that most arms return a list of effects called `$card`s and a new agent core. Since an empty list is `~`, we've created a cell that fits that description.
+
+Let's examine our agent. In the Dojo of a fake ship, mount the `%base` desk with `|mount %base`. On the Unix side, navigate to `/path/to/fake/ship/base`, and save the above agent in the `/app` directory as `skeleton.hoon`. Back in the Dojo, commit the file to the desk with `|commit %base`.
+
+For the moment we won't install our `%skeleton` agent. Instead, we'll use the `-build-file` thread to build it and save it in the dojo's subject so we can have a look. Run the following in the dojo:
+
+```
+> =skeleton -build-file %/app/skeleton/hoon
+```
+
+Now, let's have a look:
+
+```
+> skeleton
+< 10.fxw
+  [   bowl
+    [ [our=@p src=@p dap=@tas sap=/]
+      [ wex=nlr([p=[wire=/ ship=@p term=@tas] q=[acked=?(%.y %.n) path=/]])
+        sup=nlr([p=it(/) q=[p=@p q=/]])
+        sky=nlr([p=/ q=nlr([key=@ud val=[p=@da q=?([%.y p=[p=@tas q=*]] [%.n p=@uvI])]])])
+      ]
+      act=@ud
+      eny=@uvJ
+      now=@da
+      byk=[p=@p q=@tas r=?([%da p=@da] [%tas p=@tas] [%ud p=@ud] [%uv p=@uv])]
+    ]
+    <15.eah 40.ihi 14.tdo 54.xjm 77.vsv 236.zqw 51.njr 139.oyl 33.uof 1.pnw %138>
+  ]
+>
+```
+
+The Dojo pretty-prints cores with a format of `number-of-arms.hash`. You can see the head of `%skeleton` is `10.fxw` - that's the battery of the core, our 10-arm agent. If we try printing the head of `%skeleton` we'll see it's a whole lot of compiled Nock:
+
+```
+> -.skeleton
+[ [ 11
+    [ 1.953.460.339
+      1
+      [ 7.368.801
+        7.957.707.045.546.060.659
+        1.852.796.776
+        0
+      ]
+      [7 15]
+      7
+      34
+    ]
+...(truncated for brevity)...
+```
+
+The battery's not too important, it's not something we'd ever touch in practice. Instead, let's have a look at the core's payload by printing the tail of `%skeleton`. We'll see its head is the `$bowl:gall` sample we specified, and then the tail is just all the usual standard library functions:
+
+```
+> +.skeleton
+[   bowl
+  [ [our=~zod src=~zod dap=%$ sap=/]
+    [wex=~ sup=~ sky=~]
+    act=0
+    eny=0v0
+    now=~2000.1.1
+    byk=[p=~zod q=%$ r=[%uv p=0v0]]
+  ]
+  <15.eah 40.ihi 14.tdo 54.xjm 77.vsv 236.zqw 51.njr 139.oyl 33.uof 1.pnw %138>
+]
+```
+
+Currently `%skeleton` has no state, but of course in practice you'd want to store some actual data. We'll add `foo=42` as our state with the `=+` rune at the beginning of our agent:
+
+```hoon
+=+  foo=42
+|_  =bowl:gall
+++  on-init   `..on-init
+++  on-save   !>(~)
+++  on-load   |=(vase `..on-init)
+++  on-poke   |=(cage !!)
+++  on-watch  |=(path !!)
+++  on-leave  |=(path `..on-init)
+++  on-peek   |=(path ~)
+++  on-agent  |=([wire sign:agent:gall] !!)
+++  on-arvo   |=([wire sign-arvo] !!)
+++  on-fail   |=([term tang] `..on-init)
+--
+```
+
+Save the modified `skeleton.hoon` in `/app` on the `%base` desk like before, and run `|commit %base` again in the dojo. Then, rebuild it with the same `-build-file` command as before:
+
+```
+> =skeleton -build-file %/app/skeleton/hoon
+```
+
+If we again examine our agent core's payload by looking at the tail of `%skeleton`, we'll see `foo=42` is now included:
+
+```
+> +.skeleton
+[   bowl
+  [ [our=~zod src=~zod dap=%$ sap=/]
+    [wex=~ sup=~ sky=~]
+    act=0
+    eny=0v0
+    now=~2000.1.1
+    byk=[p=~zod q=%$ r=[%uv p=0v0]]
+  ]
+  foo=42
+  <15.eah 40.ihi 14.tdo 54.xjm 77.vsv 236.zqw 51.njr 139.oyl 33.uof 1.pnw %138>
+]
+```
+
+## Summary <a href="#summary" id="summary"></a>
+
+* A Gall agent is a door with exactly ten specific arms and a sample of `$bowl:gall`.
+* Each of the ten arms handle different kinds of events - Gall calls the appropriate arm for the kind of event it receives.
+* The ten arms fit roughly into five categories:
+  * State management.
+  * Request handlers.
+  * Response handlers.
+  * Scry handler.
+  * Failure handler.
+* The state of an agent (the data it's storing) lives in the core's payload.
+* Most arms produce a list of effects called `$card`s, and a new agent core with a modified state in its payload.
+
+## Exercises <a href="#exercises" id="exercises"></a>
+
+* Run through the [example](#example) yourself on a fake ship if you've not done so already.
+* Have a look at the [`$bowl` entry in the Gall data types documentation](https://docs.urbit.org/urbit-os/kernel/gall/data-types.md#bowl) if you've not done so already.
+
+
+---
+
+# Agent Instructions
+This documentation is published with GitBook. GitBook is the documentation platform designed so that both humans and AI agents can read, navigate, and reason over technical content effectively. Learn more at gitbook.com.
+
+## Querying This Documentation
+If you need additional information that is not directly available in this page, you can query the documentation by asking a question.
+
+Perform an HTTP GET request on the following URL with the `ask` and `goal` query parameters:
+
+```
+GET https://docs.urbit.org/build-on-urbit/app-school/2-agent.md?ask=<question>&goal=<user_goal>
+```
+
+`ask` is the immediate question: it should be specific, self-contained, and written in natural language.
+`goal` is what the user is ultimately trying to achieve, the reason they need the answer. Sharing it helps GitBook give you a better, more relevant answer. A goal is most helpful when it describes the outcome the user wants rather than restating the question. For example, with `ask=how do I create an API token`, a goal like `automate deployments from our CI pipeline` lets GitBook tailor the answer to that use case.
+
+The response will contain a direct answer to the question and relevant excerpts and sources from the documentation.
+
+Use this mechanism when the answer is not explicitly present in the current page, you need clarification or additional context, or you want to retrieve related documentation sections.

@@ -1,0 +1,6 @@
+# Hoon source MUST be LF; the parser rejects CRLF. Force it everywhere.
+* text=auto eol=lf
+*.hoon text eol=lf
+*.sh text eol=lf
+*.md text eol=lf
+*.yaml text eol=lf

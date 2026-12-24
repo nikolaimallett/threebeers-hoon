@@ -1,0 +1,25 @@
+# editor / OS junk
+*.swp
+*~
+.vscode/
+.idea/
+.DS_Store
+
+# node (Landscape frontends live in globs, not in git)
+node_modules/
+dist/
+.cache/
+
+# build / ship state - never commit a live pier
+.urb/
+urb/
+.zod/
+pier/
+
+# archives
+*.tar
+*.tar.gz
+*.tgz
+
+# vendored docs: uncomment to keep them OUT of git
+# docs/upstream/
