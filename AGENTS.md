@@ -1,7 +1,49 @@
-# AGENTS.md - Hoon development rules
+# AGENTS.md
 
-This repository is a Hoon desk template for Urbit. These rules apply to every
-file you write or edit here.
+## Project overview
+
+threebeers is a self-hostable, **federated** app for keeping track of the drinks you
+drink, implemented in Hoon for Urbit. Every user is a ship; ships replicate a shared
+drink catalog (drinks, producers, tags) and a social graph (follows) over the network,
+so booze tracking is networked and decentralized rather than tied to one server. A
+person keeps a catalog, logs check-ins (an optional half-step rating, note, venue,
+tags), and sees a timeline and profile.
+
+It is a Gall agent whose state lives in a vase (`on-save`/`on-load`, versioned). Pages
+are server-rendered — the rendering approach (Sail vs glob+JS) is settled by the M0
+spike, not by guessing. There is **no signup, no login, no passwords, no sessions** —
+identity is the ship. This repo is a port of `nima/threebeers` (Python/FastAPI/SQLite)
+to Hoon, **plus federation**, which is new design space the original deliberately did
+not have (its non-goal was single-source-of-truth-per-instance). See `design.md` for
+the contract and `roadmap.md` for the sequence.
+
+## Critical rules
+
+These cause crashes, data loss, or security failures if violated:
+
+- **LF line endings only.** Never write CRLF into any `.hoon` file; the parser rejects
+  it. (Note: the repo's `.gitattributes` currently carries a `.txt` suffix and is inert
+  — enforce LF by hand until that is fixed.)
+- **No blank lines in `.hoon` files.** Hoon has no blank-line syntax. Where a blank
+  line would help readability, use a line containing only `::`. Never put two `::`-only
+  lines in a row.
+- **Never abbreviate names.** Hoon style requires verbose, descriptive names
+  (`quantity`, not `qty`). No single-letter variables except in tiny scopes where the
+  short name is the documented convention (`a`, `b`, `p`, `q`).
+- **Indentation is semantic.** Hoon uses fixed backstep columns; misaligned code is a
+  syntax error, not a style issue.
+- **Don't invent formulas.** Only stdlib formulas findable in `docs/02-standard-library.md`
+  or `docs/upstream/hoon/stdlib*`. If something you need is not in the local docs, **say
+  so** rather than guessing. Several things this project needs are not in the local docs;
+  they are collected in `design.md` §12 as open questions, not resolved by invention.
+- **Federation never silently drops a row.** A check-in, delete, or catalog row that
+  cannot replicate stays queued with the reason shown. Dropping one is data loss. (The
+  original's outbox rule, carried to the network.)
+- **Rows are append-only with client-generated ids; deletes are tombstones; merges are
+  `merged_into` pointers.** Never hard-delete a row or mutate an id. This is what makes
+  ships converge without conflict resolution.
+- **The contract docs are amended in the same commit as the code.** Changing `design.md`
+  §4/§5/§6 or `flows.md` requires updating them in that commit. No drift.
 
 ## Source of truth
 
@@ -10,59 +52,32 @@ All reference material is local. Do not fetch anything from the internet.
 - `docs/01-hoon-language.md` - syntax, runes, cores, auras, subject mechanics.
 - `docs/02-standard-library.md` - stdlib formulas by layer.
 - `docs/03-gall-agents.md` - Gall agents (the app framework), cards, marks, lifecycle.
-- `docs/04-style-guide.md` - mandatory style rules.
-- `docs/05-debugging.md` - error messages and how to fix them, unit tests.
-- `docs/06-cheatsheet.md` - quick lookup tables.
-- `docs/upstream/` (if present) - verbatim mirror of https://docs.urbit.org.
-  This is authoritative. If a digest in `docs/01`-`06` and `docs/upstream/`
-  disagree, upstream wins. If something you need is not in any of these,
-  say so rather than inventing Hoon syntax or stdlib formulas.
+- `docs/04-style-guide.md` - mandatory Hoon style rules.
+- `docs/05-debugging.md` - error messages, traces, unit testing.
+- `docs/06-cheatsheet.md` - condensed quick reference.
+- `docs/upstream/` - verbatim mirror of https://docs.urbit.org. This is authoritative.
+  If a digest in `docs/01`-`06` and `docs/upstream/` disagree, upstream wins.
 
-## Hard rules (the compiler will reject violations)
+## Commands
 
-1. **LF line endings only.** Never write CRLF into any file.
-2. **No blank lines in `.hoon` files.** Hoon has no blank-line syntax. Where a
-   blank line would help readability, use a line containing only `::`.
-   Never put two `::`-only lines in a row.
-3. **Never abbreviate names.** Hoon style requires verbose, descriptive names
-   (`quantity`, not `qty`). No single-letter variables except in tiny scopes
-   where the short name is the documented convention (`a`, `b`, `p`, `q`).
-4. **Indentation is semantic.** Hoon uses fixed backstep columns; misaligned
-   code is a syntax error, not a style issue. Read `docs/04-style-guide.md`
-   before writing multi-line expressions.
-5. **Don't invent formulas.** Only use stdlib formulas you can find in
-   `docs/02-standard-library.md` or `docs/upstream/hoon/stdlib*`. If unsure a
-   formula exists or its signature, flag it instead of guessing.
+The dev loop runs against a fake (zod) ship — no networking, instant:
 
-## Style you must follow when writing Hoon
+```sh
+urbit -F zod                                  # 1. create a throwaway ship
+# in the dojo:
+|commit %threebeers                           # 2. create the desk
+# sync the repo into the ship's desk directory (rsync, excluding .git)
+-build-file %/app/threebeers/hoon              # 3. build the agent
+|reload %threebeers                            # 4. reload it
+```
 
-- Wide form for short expressions, tall form for anything nested or heavy.
-- Use irregular sugar where it is idiomatic (`(add 1 2)` for `%-`, `|(` for
-  `?|`), but keep irregular forms only where a Hoon programmer would use them.
-- Pin named values with `=+` rather than inlining repeated expressions.
-- Use `=>` (tisgar) to change the subject for a block, never mutate globals
-  (there are none).
-- Traps `|-` for recursion; `$(...)` inside a trap re-evaluates with changes.
-- Comment every non-trivial file at the top with a feature comment describing
-  what it is: `::  /lib/foo.hoon - description`.
-- Grade your code like the style guide: compilable (D) is the floor; aim for
-  annotated (B) with `^+` type declarations on arm samples and `^-` on results.
+- The dojo does not evaluate Ford runes (`/-`, `/+`, ...) directly. Build a file with the
+  `-build-file` thread, then call its arms.
+- Unit tests live in `-test` threads; see `docs/05-debugging.md`.
+- There is no lint/format tooling configured for Hoon — the style guide (`docs/04`) is
+  the rules. Match the existing style.
 
-## Debugging workflow
-
-- `!!` is a compile/runtime stub marker: `~|('what happened' !!)` prints a
-  trace message. Use it while developing; remove before finishing.
-- `!:` adds a trace to an expression (breaks tail-call optimization; only for
-  debugging).
-- Type errors: `nest-fail` means a type mismatch; `find.<face>` means an
-  unbound name; `find.$` means an undeclared variable; `mint-vain` and
-  `mint-lost` mean a branch can never be taken / a case is missing. See
-  `docs/05-debugging.md`.
-- To test a file interactively, build it with the `-build-file` thread
-  (`=foo -build-file /===/lib/foo/hoon`, then `(bar:foo)`) because the plain
-  dojo does not evaluate Ford runes.
-
-## Repo layout
+## Project layout
 
 ```
 app/   Gall agents (apps), one directory per app: app/<name>/hoon
@@ -70,14 +85,115 @@ lib/   libraries imported with /+  (i.e. /lib/foo.hoon)
 sur/   molds and data types imported with /-  (i.e. /sur/foo.hoon)
 mar/   mark conversion files (data format <-> Hoon types)
 gen/   command-line generators
+docs/  the local Hoon reference (above)
 ```
 
-Imports: `/-  face` pulls `/sur/face.hoon`; `/+  face` pulls `/lib/face.hoon`.
-Both take a single space between names, support `xyz=foo` renaming and `*foo`
-face-stripping. See `docs/01-hoon-language.md` section on fas runes.
+Imports: `/-  face` pulls `/sur/face.hoon`; `/+  face` pulls `/lib/foo.hoon`. Both take
+a single space between names, support `xyz=foo` renaming and `*foo` face-stripping. See
+`docs/01-hoon-language.md` section on fas runes.
+
+Root docs are the project's memory:
+
+- `design.md` — the contract: §4 identity/federation, §5 data model, §6 API. Read before
+  changing those sections.
+- `flows.md` — per-screen flows and the product detail behind `design.md`.
+- `roadmap.md` — milestones and the deferred shelf.
+- `ui.md` — UI rules: motivated design only, plain literal copy, no context leakage. Read
+  before building or changing any user-facing screen.
+
+## Naming conventions
+
+- Hoon files are lowercase; agent/lib/sur/mar names are verbose and descriptive (no
+  abbreviations — see Critical rules).
+- Marks and molds follow the desk convention: a mold in `sur/` is the type; a mark in
+  `mar/` converts it to/from a wire format.
+- The app/desk is named `threebeers`.
+
+## Code conventions
+
+- Grade code like the style guide: compilable (D) is the floor; aim for annotated (B)
+  with `^+` type declarations on arm samples and `^-` on results.
+- Wide form for short expressions; tall form for anything nested or heavy. Use irregular
+  sugar where idiomatic (`(add 1 2)`, `|(`), but keep irregular forms only where a Hoon
+  programmer would use them.
+- Pin named values with `=+` rather than inlining repeated expressions. Use `=>` (tisgar)
+  to change the subject for a block; there are no globals to mutate. Traps `|-` for
+  recursion; `$(...)` re-evaluates with changes.
+- Comment every non-trivial file at the top with a feature comment:
+  `::  /lib/foo.hoon - description`.
+- No SSR frameworks on the client (no React/Svelte/Vue). Keep custom JS small and single
+  purpose. No npm, no bundlers, no CSS frameworks with build steps — plain CSS or a single
+  vendored file.
+- Every endpoint/arm gets a test; the federation cases (re-post, stuck, tombstone,
+  merge-convergence) get tests explicitly, mirroring the original's offline-case testing.
+
+## Testing
+
+- Hoon unit tests run as `-test` threads (see `docs/05-debugging.md` and
+  `docs/upstream/build-on-urbit/userspace/unit-tests.md`).
+- Full suite: run the `-test` threads on a dev ship. Single test: invoke the arm.
+- Expectation: every endpoint/arm is tested, and the federation/dedupe/rating-boundary
+  cases are tested explicitly.
+
+## Git
+
+**Always commit directly to the current branch.** Never create feature branches — all work
+is done on the active branch. Do not use `git checkout -b` or `git switch -c` unless
+explicitly asked.
+
+Never use `git stash` to separate your changes from unrelated working-tree changes; use
+`git stash push -- <paths>` or compare against a clean checkout (`git worktree add`) so the
+user's in-progress work is not touched.
+
+**Never commit before you are sure a feature is working.** Confirm it first — tests pass
+and the flow actually runs on a ship — then commit. Do not cut a release commit while the
+milestone it ships is still broken.
+
+### Commit messages
+
+Strict format, no deliberation: `type: subject` — one line, nothing else. No scopes, no
+other prefixes.
+
+Types:
+
+- `feat:` a new user-facing feature
+- `fix:` a bugfix
+- `chore:` maintenance — tooling, config, releases, recurring tasks
+- `docs:` documentation-only changes
+- `test:` tests only
+- `refactor:` a code change with no behavior change
+
+The subject is lowercase, imperative mood ("add picker search", not "added picker
+search"), no trailing period, 50 characters or fewer. When two types fit, prefer the more
+specific one — a bugfix in feature code is still `fix:`.
+
+The body is optional. When a commit needs more than the subject, leave a blank line and
+then explain *why*, not *what*; wrap at 72 characters. Release commits are chores:
+`chore: cut the 0.1.0 release`.
+
+This applies to new commits; do not rewrite history to match.
+
+## MCP usage policy
+
+MCP servers may be available, but consume context budget.
+
+**Use MCP only when the task requires**:
+
+- ticket lookup/update
+- live API investigation for debugging integration or tool code
+- verifying behavior
+
+**Do not use MCP for:**
+
+- codebase discovery (use local search instead)
+- implementation pattern lookup (read the repo files)
+- routine bugfixes or frontend work
+- static configuration changes
+
+When using MCP, prefer targeted calls over broad listings.
 
 ## When in doubt
 
-Prefer the vendored upstream docs, then the digests, then ask the user.
-Never guess Hoon syntax. A wrong rune fanout produces cascading syntax errors
-that look like unrelated failures elsewhere in the file.
+Prefer the vendored upstream docs, then the digests, then ask the user. Never guess Hoon
+syntax. A wrong rune fanout produces cascading syntax errors that look like unrelated
+failures elsewhere in the file.
