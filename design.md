@@ -155,7 +155,9 @@ ids + tombstones + merge pointers are the whole concurrency story.
 ## 5. Data model
 
 Molds live in `sur/`. The mapping from the original's SQL tables is one-to-one except
-where identity changed. IDs: client-generated UUIDv7/ULID atoms for user-created rows;
+where identity changed; Hoon legs are hyphenated where the SQL names are underscored
+(`name-norm`, `created-at`). IDs: client-generated UUIDv7/ULID atoms for user-created
+rows;
 server/agent-generated rows use the same scheme. Timestamps: UTC. Categories: `beer`,
 `cider`, `wine`, `mead`, `spirits`, `pop` (a validated `$tas`/aura; adding a category is a
 code change).

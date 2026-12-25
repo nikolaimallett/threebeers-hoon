@@ -40,9 +40,9 @@ settled or deferred.
 Ship identity replaces the whole auth stack: no signup, no login, no sessions, no password
 hashing, no CSRF-for-login. What remains is the drink-tracking core, on one ship.
 
-- [ ] Desk + agent skeleton: `app/threebeers/hoon`, versioned state mold in `sur/`,
+- [x] Desk + agent skeleton: `app/threebeers/hoon`, versioned state mold in `sur/`,
       `+on-save`/`+on-load` with a version branch (the vase is the migration story).
-- [ ] Molds: `profile`, `producer`, `drink`, `checkin`, `tag`, `checkin_tag`, `follow`
+- [x] Molds: `profile`, `producer`, `drink`, `checkin`, `tag`, `checkin_tag`, `follow`
       (`design.md` §5).
 - [ ] Centralized dedupe routine (one live producer per `name_norm`; one active drink per
       (`producer_id`, `name_norm`); one tag per `name_norm`) — called by create/merge/import.
