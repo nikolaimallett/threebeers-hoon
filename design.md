@@ -172,7 +172,7 @@ profile                       :: per-ship; replaces `users` minus identity colum
 producer                      :: brewery/winery/distillery/meadery/cidery/popmaker/other
   id              @           :: client-generated
   name            @t
-  name_norm       @t          :: lowercased, punctuation-stripped
+  name_norm       @t          :: lowercased, punctuation-stripped, whitespace-collapsed, trimmed
   kind            _kind       :: brewery|cidery|winery|meadery|distillery|popmaker|other
   location        $:(may @t)
   notes           $:(may @t)
@@ -231,6 +231,9 @@ follow                      :: cross-ship
 
 Notes carried from the original:
 
+- **Name normalization caveat:** `cass`, the lowercaser behind `name_norm`, is
+  ASCII-only — non-ASCII letters and underscores are dropped, where the original's
+  Unicode-aware `[^\w\s]` strip keeps them. The gap is recorded, not hidden.
 - **Uniqueness intent:** one live producer per `name_norm`; one active drink per
   (`producer_id`, `name_norm`); one tag per `name_norm`. Enforced in one centralized dedupe
   routine that create/merge/sync/import all call, so a barcode criterion (M5) is a
