@@ -66,17 +66,50 @@ urbit -F zod                                  # 1. create a throwaway ship
 # in the dojo:
 |new-desk %threebeers                         # 2. create the desk
 |mount %threebeers                            # 3. mount it (desk dir appears in the pier)
-# sync the repo into the desk dir - rsync, excluding .git, sys.kelvin and
-# mar (the files |new-desk made; see README for the full command)
-|commit %threebeers                           # 4. register the synced files
--build-file %/app/hello/hoon                   # 5. build the agent skeleton
+# 4. sync the repo into the desk dir. sys.kelvin and mar/ are what |new-desk
+#    made - the desk's minimum, needed to mount - so --delete must not touch
+#    them; the remaining exclusions are reference material the pier has no
+#    use for:
+rsync -a --delete ./ ~/.urbit/spike/zod/threebeers/ \
+    --exclude .git --exclude sys.kelvin --exclude mar \
+    --exclude docs --exclude scripts --exclude gen \
+    --exclude '*.md' --exclude .DS_Store \
+    --exclude .gitignore --exclude .gitattributes
+|commit %threebeers                           # 5. register the synced files
+|install our %threebeers                      # 6. install and boot the agent
+-build-file %/app/threebeers/hoon             # 7. build a file, then call its arms
 ```
 
+- **Booting the agent:** `|install our %threebeers` is what starts it. Observed on
+  the spike pier: `|rein %threebeers [& %threebeers]` alone did not. A successful
+  boot prints `gall: booted %threebeers`.
 - The dojo does not evaluate Ford runes (`/-`, `/+`, ...) directly. Build a file with the
   `-build-file` thread, then call its arms.
 - Unit tests live in `-test` threads; see `docs/05-debugging.md`.
 - There is no lint/format tooling configured for Hoon — the style guide (`docs/04`) is
   the rules. Match the existing style.
+
+### This dev machine
+
+- The binary is `~/.urbit/urbit` (not on PATH). `~/.urbit/drive.py '<dojo command>' ...`
+  drives the dojo through a pty: it reboots ~zod on every run, waits for the ship to
+  go quiet before each command, and writes the run's output to
+  `~/.urbit/spike/spike.log` (overwritten each run — no history). It sends `|exit`
+  and shuts the ship down at the end, unless `--keep`.
+- The ship's files live under `~/.urbit/spike/zod/`; the desks are `base` and
+  `threebeers` (the rsync target above is the `threebeers` desk).
+
+## Verified on the ship
+
+Ship-verified on the spike pier — build on this, do not re-derive:
+
+- The skeleton in `app/threebeers.hoon` compiles, boots, and its state persists
+  across ship reboots. The pattern that works: `+$ card card:agent:gall` in the
+  `|%` head, `%- agent:dbug` over a `|_` door, `=* state -` tistarring the state,
+  `on-init` returning `` `this ``, `on-load` branching on `-.old` against the
+  version tag. Check live state with `:threebeers +dbug`.
+- `@` (the empty aura) is a valid aura for row ids — the `sur/` molds compile with
+  it.
 
 ## Project layout
 
