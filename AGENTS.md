@@ -110,6 +110,10 @@ Ship-verified on the spike pier — build on this, do not re-derive:
   version tag. Check live state with `:threebeers +dbug`.
 - `@` (the empty aura) is a valid aura for row ids — the `sur/` molds compile with
   it.
+- `/+  *test` resolves desk-locally — `%base`'s `/lib/test.hoon` is not importable
+  from other desks, so it is vendored verbatim into `lib/` (stdlib-only, builds in
+  any desk). Run the suite with `-test /=threebeers=/tests/lib/dedupe ~`; all three
+  `name-norm` arms pass (`ok=%.y`).
 
 ## Project layout
 
