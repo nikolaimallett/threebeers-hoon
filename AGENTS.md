@@ -66,12 +66,12 @@ urbit -F zod                                  # 1. create a throwaway ship
 # in the dojo:
 |new-desk %threebeers                         # 2. create the desk
 |mount %threebeers                            # 3. mount it (desk dir appears in the pier)
-# 4. sync the repo into the desk dir. sys.kelvin and mar/ are what |new-desk
-#    made - the desk's minimum, needed to mount - so --delete must not touch
-#    them; the remaining exclusions are reference material the pier has no
-#    use for:
+# 4. sync the repo into the desk dir. sys.kelvin is what |new-desk made and
+#    the desk needs to mount, but it is not in the repo, so --delete must not
+#    touch it; mar/ is vendored into the repo and syncs like any other dir;
+#    the remaining exclusions are reference material the pier has no use for:
 rsync -a --delete ./ ~/.urbit/spike/zod/threebeers/ \
-    --exclude .git --exclude sys.kelvin --exclude mar \
+    --exclude .git --exclude sys.kelvin \
     --exclude docs --exclude scripts --exclude gen \
     --exclude '*.md' --exclude .DS_Store \
     --exclude .gitignore --exclude .gitattributes
