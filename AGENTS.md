@@ -98,6 +98,18 @@ rsync -a --delete ./ ~/.urbit/spike/zod/threebeers/ \
   and shuts the ship down at the end, unless `--keep`.
 - The ship's files live under `~/.urbit/spike/zod/`; the desks are `base` and
   `threebeers` (the rsync target above is the `threebeers` desk).
+- **The ship replays its event log on every boot — `spike.log` can show stale
+  failures that are not from the current run.** Ship state is derived from a durable
+  event log, and Vere replays that log at boot, re-running past dojo commands and
+  re-emitting their output. `drive.py` restarts ~zod every run, so history piles up
+  and old commands — including old build errors — replay into `spike.log` before the
+  current command's output. A restarted pier is **not** a clean run. For one, rebuild
+  the fake ship from scratch: `rm -rf ~/.urbit/spike/zod`, then run `drive.py` again —
+  it passes `-F` when the pier is absent, so the ship is recreated fresh with an empty
+  event log (redo `|new-desk`/`|mount`/rsync/`|commit`/`|install` afterwards). The
+  upstream-recommended faster variant is a pristine baseline copied per run
+  (`docs/upstream/build-on-urbit/environment.md`, "Faster fake ship booting": boot
+  `zod.new` once, then `rm -r zod && cp -r zod.new zod` per run).
 
 ## Verified on the ship
 
