@@ -183,9 +183,9 @@ Never use `git stash` to separate your changes from unrelated working-tree chang
 `git stash push -- <paths>` or compare against a clean checkout (`git worktree add`) so the
 user's in-progress work is not touched.
 
-**Never commit before you are sure a feature is working.** Confirm it first — tests pass
-and the flow actually runs on a ship — then commit. Do not cut a release commit while the
-milestone it ships is still broken.
+**Never commit before you have checked that a feature is working.** Check once — tests
+pass and the flow runs on a ship — then commit. Do not re-verify after a passing check.
+Do not cut a release commit while the milestone it ships is still broken.
 
 ### Commit messages
 
@@ -232,6 +232,7 @@ When using MCP, prefer targeted calls over broad listings.
 
 ## When in doubt
 
-Prefer the vendored upstream docs, then the digests, then ask the user. Never guess Hoon
-syntax. A wrong rune fanout produces cascading syntax errors that look like unrelated
-failures elsewhere in the file.
+Check the relevant doc once. If the answer is not there, move to the next source — the
+vendored upstream docs, then the digests, then ask the user — and say so when blocked.
+Do not re-check the same doc. Never guess Hoon syntax: a wrong rune fanout produces
+cascading syntax errors that look like unrelated failures elsewhere in the file.
