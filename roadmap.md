@@ -44,9 +44,9 @@ hashing, no CSRF-for-login. What remains is the drink-tracking core, on one ship
       `+on-save`/`+on-load` with a version branch (the vase is the migration story).
 - [x] Molds: `profile`, `producer`, `drink`, `checkin`, `tag`, `checkin_tag`, `follow`
       (`design.md` §5).
-- [ ] Centralized dedupe routine (one live producer per `name_norm`; one active drink per
+- [x] Centralized dedupe routine (one live producer per `name_norm`; one active drink per
       (`producer_id`, `name_norm`); one tag per `name_norm`) — called by create/merge/import.
-- [ ] Catalog: create/edit drink + producer, category, dedupe, merge pointers.
+- [x] Catalog: create/edit drink + producer, category, dedupe, merge pointers.
 - [ ] Check-ins: half-step rating (0–10 doubled), note, venue, tags-attached-to-checkin,
       tombstone delete, owner-only delete.
 - [ ] Timeline (self-only at this stage), profile (check-ins + unique-drink count +
