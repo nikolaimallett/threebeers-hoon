@@ -96,8 +96,18 @@ rsync -a --delete ./ ~/.urbit/spike/zod/threebeers/ \
   go quiet before each command, and writes the run's output to
   `~/.urbit/spike/spike.log` (overwritten each run — no history). It sends `|exit`
   and shuts the ship down at the end, unless `--keep`.
-- The ship's files live under `~/.urbit/spike/zod/`; the desks are `base` and
-  `threebeers` (the rsync target above is the `threebeers` desk).
+- **Never pipe `drive.py` output to `head` or any command that closes early.** SIGPIPE
+  kills the ship mid-boot or mid-command. Always redirect to a file:
+  `python3 drive.py --keep '<cmds>' > ~/.urbit/spike/run.out 2>&1`.
+- **The pier is fragile.** If `drive.py` is interrupted (Ctrl-C, killed, crashed), the
+  pier can be left half-initialized or corrupt. Symptoms: `disk: failed to load`,
+  `pier: locked by PID`, `no identity`, or the ship dying after `|new-desk`. When this
+  happens, wipe it: `rm -rf ~/.urbit/spike/zod` and start over. A corrupted pier cannot
+  be recovered — only replaced.
+- **`|new-desk` is interactive and `drive.py` does not answer its prompts.** On a fresh
+  pier it should just work, but if the desk directory already exists (from a previous
+  run), `|new-desk` asks "overwrite it? (y/N)" and `drive.py` cannot answer — the
+  command hangs or is skipped. Always wipe the pier before running `|new-desk`.
 - **The ship replays its event log on every boot — `spike.log` can show stale
   failures that are not from the current run.** Ship state is derived from a durable
   event log, and Vere replays that log at boot, re-running past dojo commands and
@@ -110,6 +120,8 @@ rsync -a --delete ./ ~/.urbit/spike/zod/threebeers/ \
   upstream-recommended faster variant is a pristine baseline copied per run
   (`docs/upstream/build-on-urbit/environment.md`, "Faster fake ship booting": boot
   `zod.new` once, then `rm -r zod && cp -r zod.new zod` per run).
+- **The ship's files live under `~/.urbit/spike/zod/`; the desks are `base` and
+  `threebeers` (the rsync target above is the `threebeers` desk).**
 
 ## Verified on the ship
 
