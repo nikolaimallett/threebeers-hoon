@@ -4,6 +4,12 @@
 ::  floor, and ~ is none. Deletes are tombstones; rows are never
 ::  hard-deleted (design.md).
 ::
+::  resolved-checkin is the named result of the check-in write rule
+::  (lib/catalog put-checkin): the updated tag map, the checkin's tag-id
+::  set, and the new row. It is a named mold, not a bare triple, so the
+::  poke layer and the tests reach its pieces by field name.
+::
+/-  *tag
 |%
 +$  checkin
   $:  id=@
@@ -17,5 +23,10 @@
       deleted=?
       imported-from=(unit @t)
       source-checkin-id=(unit @)
+  ==
++$  resolved-checkin
+  $:  tag-map=(map @ tag)
+      tag-ids=(set @)
+      row=checkin
   ==
 --

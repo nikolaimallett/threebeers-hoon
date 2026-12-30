@@ -48,7 +48,7 @@ hashing, no CSRF-for-login. What remains is the drink-tracking core, on one ship
 - [x] Centralized dedupe routine (one live producer per `name_norm`; one active drink per
       (`producer_id`, `name_norm`); one tag per `name_norm`) — called by create/merge/import.
 - [x] Catalog: create/edit drink + producer, category, dedupe, merge pointers.
-- [ ] Check-ins: half-step rating (0–10 doubled), note, venue, tags-attached-to-checkin,
+- [x] Check-ins: half-step rating (0–10 doubled), note, venue, tags-attached-to-checkin,
       tombstone delete, owner-only delete.
 - [ ] Timeline (self-only at this stage), profile (check-ins + unique-drink count +
       activity grid), search (drinks + producers, category filter).

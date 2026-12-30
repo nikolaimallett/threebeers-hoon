@@ -260,7 +260,9 @@ Notes carried from the original:
   The merge tool refuses to merge into a row that is itself merged.
 - **Tags attach to check-ins** (the moment a drink was logged, not the catalog row), per
   the original's 0.6.0 move. Producers are not tagged. The catalog is shared, so tags are
-  global, not per-ship.
+  global, not per-ship. A tag id is derived from the tag name with `+shax`, so the same
+  name yields the same id on every ship — the cross-ship convergence key for tags and the
+  idempotent-import dedupe key.
 - **Deleted accounts keep their check-ins, anonymized:** a check-in from a ship that has
   left renders under a "deleted user" placeholder with no profile link.
 
@@ -289,6 +291,20 @@ split, mapped onto Eyre:
   mirroring the original's JSON API.
 - **Federation API** — remote pokes/subscriptions/scry for replication (§4). These are
   agent-to-agent marks, distinct from the browser-facing ones.
+
+### Write rules (M1, enforced in `lib/catalog`)
+
+- **Check-in create** — a poke carries `checkin-action` (`sur/checkin-action.hoon`):
+  `[%create-checkin id drink-id rating note venue tags]` or `[%delete-checkin id]`, with
+  client-generated ids. Rules: the drink must exist; `rating` is 0–10 (the doubled
+  half-step; 0 is the floor, `~` is none); `tags` are raw names capped at 20 tags of at
+  most 128 chars each, resolved to ids with a new tag created for an unknown name
+  (deduped case-insensitively). A check-in id that already exists is refused.
+- **Check-in delete** — owner-only tombstone: `tombstone-checkin` flips `deleted` and
+  refuses unless the row belongs to the poking ship. Rows are never hard-deleted or
+  edited (design.md §5).
+- **Tag id** — `(shax name)`: the same name yields the same id on every ship, so tag
+  resolution is idempotent across ships and imports.
 
 ### Sync rules (carried from the original)
 

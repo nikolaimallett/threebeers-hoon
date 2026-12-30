@@ -58,15 +58,43 @@
   ^-  (quip card _this)
   ?+    mark  (on-poke:def mark vase)
       %noun
-    ::  the poke carries either a catalog write action or %bind (the Eyre
-    ::  spike trigger); branch on the vase's q.
+    ::  the poke carries a write action, %bind (the Eyre spike trigger), or
+    ::  garbage. q.vase is an atom for %bind; a cell for a write action.
+    ::  Write actions come in two shapes: the bare create-producer cell (M0,
+    ::  head is the @ id) and the head-tagged checkin-action cell (M1, head
+    ::  is the @tas operation). Discriminate on the head's membership in the
+    ::  action terms - not its aura, since any atom nests into @tas.
     ?.  ?=(@ q.vase)
-      ::  catalog write: add a producer (M0 slice)
-      ::  action is a create-producer mold, jam'd in the vase
-      =/  act  !<(create-producer vase)
-      =/  new-producer  (put-producer producers.state act our.bowl now.bowl)
-      =/  updated-producers  (~(put by producers.state) id.act new-producer)
-      `this(state state(producers updated-producers))
+      ?.  ?|  ?=(%create-checkin -.q.vase)
+              ?=(%delete-checkin -.q.vase)
+          ==
+        ::  bare create-producer (M0 slice): the rules build the row, the
+        ::  poke layer just stores it (lib/catalog).
+        =/  act  !<(create-producer vase)
+        =/  new-producer  (put-producer producers.state act our.bowl now.bowl)
+        =/  updated-producers  (~(put by producers.state) id.act new-producer)
+        `this(state state(producers updated-producers))
+      ::  head-tagged checkin action (M1): branch on the operation
+      ?+    -.q.vase  (on-poke:def mark vase)
+          %create-checkin
+        ::  the rules resolve the tags and build the row, returning the
+        ::  updated tag map, the checkin-tags set, and the row (lib/catalog).
+        =/  act  !<(checkin-action vase)
+        =/  resolved  (put-checkin checkins.state drinks.state tags.state act our.bowl now.bowl)
+        =/  tag-map  tag-map.resolved
+        =/  tag-ids  tag-ids.resolved
+        =/  row  row.resolved
+        =/  updated-checkins  (~(put by checkins.state) id.row row)
+        =/  updated-checkin-tags  (~(put by checkin-tags.state) id.row tag-ids)
+        `this(state state(checkins updated-checkins, checkin-tags updated-checkin-tags, tags tag-map))
+      ::
+          %delete-checkin
+        ::  the rule tombstones the row and refuses a non-owner (lib/catalog).
+        =/  act  !<(checkin-action vase)
+        =/  row  (tombstone-checkin checkins.state act our.bowl)
+        =/  updated-checkins  (~(put by checkins.state) id.row row)
+        `this(state state(checkins updated-checkins))
+      ==
     ::  Eyre spike trigger: q.vase is %bind, so bind /foo
     ?.  =(q.vase %bind)
       %-  (slog leaf+"Bad argument." ~)
