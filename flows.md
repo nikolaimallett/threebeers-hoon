@@ -175,7 +175,9 @@ implementation detail, flagged rather than specified here.
 **Surface 1 — search page** (`GET /search?q=&category=&tag=`): plain GET form (works with
 JS disabled). Results in two sections — Drinks and Producers. Category filter applies to
 drinks only; tag filter narrows drink results to drinks whose check-ins carry the tag (a
-name matching no tag narrows to nothing; an unknown category is ignored).
+name matching no tag narrows to nothing; an unknown category is ignored). Served as
+`/x/search/{q}` returning `[%search q result]` (design.md §6); the HTML layer renders the
+two sections.
 
 **Surface 2 — check-in drink picker** and **Surface 3 — drink-form producer picker**: same
 engine, different shell (covered under their flows).
@@ -206,6 +208,9 @@ a public aggregate and excludes them for everyone. Ambiguous slug (two producers
 drink name) → redirect to search. A merged drink's slug resolves to the survivor; the
 survivor pools the drinks merged into it.
 
+**Served as:** `/x/drink/{id}` returning `[%drink-detail drink stats rows]` (design.md
+§6); the HTML layer renders the drink detail.
+
 **Exit:** tap a check-in → check-in detail · "Log a drink" → check-in.
 
 ### Producer detail (M1)
@@ -224,6 +229,9 @@ survivor pools the drinks merged into it.
 survivor; the drinks of producers merged into it resolve under the survivor (the drink list
 and stats pool them).
 
+**Served as:** `/x/producer/{id}` returning `[%producer-detail producer drinks]`
+(design.md §6); the HTML layer renders the producer detail.
+
 **Exit:** tap a drink → drink detail.
 
 ### Check-in detail (M1)
@@ -237,6 +245,9 @@ and stats pool them).
 
 **Variants:** not found → plain 404. Only the owner sees delete. A private ship's check-in
 is a 404 for everyone but its author.
+
+**Served as:** `/x/checkin/{id}` returning `[%checkin-detail row]` (design.md §6); the
+HTML layer renders the check-in detail.
 
 **Exit:** tap a drink → drink detail · tap a user → profile.
 
@@ -256,6 +267,9 @@ is a 404 for everyone but its author.
 followed **private** ship's check-ins are dropped (M3); your own stay (the self-view never
 changes). Pagination → "load more." (Offline cached page + queued indicator deferred.)
 
+**Served as:** `/x/timeline` returning `[%timeline rows]` (design.md §6); the HTML layer
+renders the feed.
+
 **Exit:** tap through to check-in / profile / drink detail.
 
 ### Profile (M1)
@@ -274,6 +288,9 @@ changes). Pagination → "load more." (Offline cached page + queued indicator de
 ship's profile shows **"This account is private."** in place of the check-ins, grid, and
 stats — to everyone but its owner. (Profile pics are generated algorithmically,
 custom-built — deferred, as in the original.)
+
+**Served as:** `/x/profile/{ship}` returning `[%profile ship rows count unique grid]`
+(design.md §6); the HTML layer renders the profile.
 
 **Exit:** tap a check-in → check-in detail · tap a drink → drink detail.
 

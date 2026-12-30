@@ -292,6 +292,33 @@ split, mapped onto Eyre:
 - **Federation API** — remote pokes/subscriptions/scry for replication (§4). These are
   agent-to-agent marks, distinct from the browser-facing ones.
 
+### Read surfaces (M1, served as scry paths returning `read-surface`)
+
+The read surfaces are scry paths in `+on-peek` returning a `read-surface` union
+(`app/threebeers.hoon`), pure query logic in `lib/views.hoon`. M1 is self-only (the
+timeline shows the poking ship's own check-ins); M3 widens to followed ships and drops
+private ships from other viewers' surfaces. Tombstoned check-ins are hidden from every
+surface.
+
+- **Timeline** — `/x/timeline` → `[%timeline rows]`: the ship's own live check-ins,
+  newest-first. M3 widens to followed ships.
+- **Profile** — `/x/profile/{ship}` → `[%profile ship rows count unique grid]`: the
+  given ship's check-ins (newest-first), check-in count, unique-drink count, and a
+  server-rendered activity grid (`day`-cells with per-day `count`). A missing ship 404s.
+- **Search** — `/x/search/{q}` → `[%search q result]`: prefix query over drinks +
+  producers by `name-norm` ("mill" finds "Miller Lite"). The query string rides in the
+  path after `%search`; an empty path returns `[%search '' ~ ~]`. Ranking is by the
+  agent's own ordering (implementation detail, flagged in `flows.md`).
+- **Drink detail** — `/x/drink/{id}` → `[%drink-detail drink stats rows]`: the drink,
+  its stats line (check-in count + average rating), and its check-ins (newest-first).
+  A missing drink 404s.
+- **Producer detail** — `/x/producer/{id}` → `[%producer-detail producer drinks]`: the
+  producer and its drinks. A missing producer 404s.
+- **Check-in detail** — `/x/checkin/{id}` → `[%checkin-detail row]`: the row. A
+  tombstoned row 404s.
+- **Tag index** — `/x/tag/{tag-id}` → `[%tag-index tag-id rows]`: check-ins carrying
+  the tag. A name matching no tag narrows to nothing.
+
 ### Write rules (M1, enforced in `lib/catalog`)
 
 - **Check-in create** — a poke carries `checkin-action` (`sur/checkin-action.hoon`):

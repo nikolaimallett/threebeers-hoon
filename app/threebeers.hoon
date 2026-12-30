@@ -13,9 +13,32 @@
 ::  byte-length of the data and the data itself.
 ::
 /-  *catalog, *state, *eyre
-/+  default-agent, dbug, *catalog
+/+  default-agent, dbug, *catalog, *views
 |%
 +$  card  card:agent:gall
+::
+::  read-surface: the data a page renders from. The M1 read surfaces are
+::  served as scry paths returning this cage; the HTML layer (Sail pages)
+::  consumes it. Kept as data so the surfaces are testable by scry and the
+::  pure query logic stays in lib/views (flows.md).
+::
++$  read-surface
+  $%  [%timeline rows=(list checkin)]
+      [%profile ship=@p rows=(list checkin) count=@ud unique=@ud grid=(list [day=@ud count=@ud])]
+      [%search q=@t result=search-result]
+      [%drink-detail drink=drink stats=[count=@ud avg-rating=(unit @ud)] rows=(list checkin)]
+      [%producer-detail producer=producer drinks=(list drink)]
+      [%checkin-detail row=checkin]
+      [%tag-index tag-id=@ rows=(list checkin)]
+  ==
+::
+::  search-result: named mold for the search arm's return value. Field
+::  access on an inline named cell fails (-find.res.drinks); the resolved-checkin
+::  pattern (sur/checkin.hoon) proves that a $: mold is needed for field access.
++$  search-result
+  $:  drinks=(list drink)
+      producers=(list producer)
+  ==
 ::
 ::  octs: [byte-length data]. +trip converts a cord to a tape; +met 3 counts
 ::  the bytes of the cord. This is the base-desk-free equivalent of the
@@ -166,6 +189,79 @@
       ==
     =/  html=tape  (en-xml:html page)
     ``[%txt !>(html)]
+  ::
+      [%x %timeline ~]
+    ::  timeline data: the ship's own live check-ins, newest-first (M1 is
+    ::  self-only; M3 widens to followed ships). Pure query in lib/views.
+    =/  rows  (timeline checkins.state our.bowl)
+    ``[%noun !>(`read-surface`[%timeline rows])]
+  ::
+      [%x %profile *]
+    ::  profile data: the given ship's check-ins, counts, and activity grid.
+    ::  The ship rides in the path after %profile; an empty path 404s.
+    ::  path is [%x %profile <ship>], so the ship is i.t.t.path.
+    ?~  t.t.path
+      [~ ~]
+    =/  who=@p  (slav %p i.t.t.path)
+    =/  rows  (timeline checkins.state who)
+    =/  grid  (activity-grid checkins.state who)
+    ``[%noun !>(`read-surface`[%profile ship=who rows=rows count=(lent rows) unique=(unique-drinks checkins.state who) grid=grid])]
+  ::
+      [%x %search *]
+    ::  search data: prefix query over drinks + producers by name-norm.
+    ::  The query string rides in the path after %search.
+    ?~  t.t.path
+      [~ ~]
+    =/  q=@t  i.t.t.path
+    ::  search returns a named-limb cell; the search-result mold annotation
+    ::  makes the field names resolve (an inline named cell does not - the
+    ::  resolved-checkin pattern in sur/checkin.hoon is the same shape).
+    =/  res=search-result
+      (search drinks.state producers.state q)
+    ``[%noun !>(`read-surface`[%search q=q result=res])]
+  ::
+      [%x %drink *]
+    ::  drink detail data: the drink, its stats line, and its check-ins.
+    ::  A missing drink 404s (flows.md).
+    ?~  t.t.path
+      [~ ~]
+    =/  did=@  i.t.t.path
+    ?~  (~(has by drinks.state) did)
+      [~ ~]
+    =/  drk  (~(got by drinks.state) did)
+    =/  rows  (drink-checkins checkins.state did)
+    ``[%noun !>(`read-surface`[%drink-detail drink=drk stats=(drink-stats checkins.state did) rows=rows])]
+  ::
+      [%x %producer *]
+    ::  producer detail data: the producer and its drinks.
+    ::  A missing producer 404s (flows.md).
+    ?~  t.t.path
+      [~ ~]
+    =/  pid=@  i.t.t.path
+    ?~  (~(has by producers.state) pid)
+      [~ ~]
+    =/  prod  (~(got by producers.state) pid)
+    ``[%noun !>(`read-surface`[%producer-detail producer=prod drinks=(producer-drinks drinks.state pid)])]
+  ::
+      [%x %tag *]
+    ::  tag-filtered index: check-ins carrying the tag. The tag id rides in
+    ::  the path; a name matching no tag narrows to nothing (flows.md).
+    ?~  t.t.path
+      [~ ~]
+    =/  tid=@  i.t.t.path
+    ``[%noun !>(`read-surface`[%tag-index tag-id=tid rows=(tag-checkins checkins.state checkin-tags.state tid)])]
+  ::
+      [%x %checkin *]
+    ::  check-in detail data: the row. A tombstoned row 404s (flows.md).
+    ?~  t.t.path
+      [~ ~]
+    =/  cid=@  i.t.t.path
+    ?~  (~(has by checkins.state) cid)
+      [~ ~]
+    =/  row  (~(got by checkins.state) cid)
+    ?~  deleted.row
+      [~ ~]
+    ``[%noun !>(`read-surface`[%checkin-detail row=row])]
   ==
 ::
 ++  on-watch

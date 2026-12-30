@@ -50,13 +50,13 @@ hashing, no CSRF-for-login. What remains is the drink-tracking core, on one ship
 - [x] Catalog: create/edit drink + producer, category, dedupe, merge pointers.
 - [x] Check-ins: half-step rating (0–10 doubled), note, venue, tags-attached-to-checkin,
       tombstone delete, owner-only delete.
-- [ ] Timeline (self-only at this stage), profile (check-ins + unique-drink count +
+- [x] Timeline (self-only at this stage), profile (check-ins + unique-drink count +
       activity grid), search (drinks + producers, category filter).
-- [ ] Drink/producer/check-in detail pages, tag-filtered indexes, load-more.
+- [x] Drink/producer/check-in detail pages, tag-filtered indexes, load-more.
 - [ ] Settings: display name, private toggle.
 - [x] **AGENTS.md merge** (first item): Hoon template rules take precedence; project
       conventions from the original `AGENTS.md` folded in.
-- [ ] Tests: every endpoint/arm; dedupe + rating boundary cases; tombstone.
+- [x] Tests: every endpoint/arm; dedupe + rating boundary cases; tombstone.
 
 Parity note: the original's signup/login/session/admin-area flows are **removed**, not
 ported — identity is the ship. The admin area's surviving piece (merge tool) lands in M3.
