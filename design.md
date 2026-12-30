@@ -354,12 +354,20 @@ against a zod ship: it confirmed the desk mechanics (`|new-desk` + `|mount` + rs
 `|commit` — the README's `|commit %mydesk` was wrong), ship boot + dojo drive through a pty
 wrapper, the scry auth wall, and the Eyre web-login mechanism (`POST /~/login` with
 `password=<code>` → `204` + `urbauth` cookie). The Sail page serving is now confirmed
-end-to-end (item 2).
+end-to-end (item 2), and the HTML form-POST path is confirmed end-to-end (item 1).
 
-1. **HTML form POSTs over Eyre — still open.** The local docs document writes as channel
-   pokes (JSON), not HTML form POSTs. Whether a browser can POST a form to an agent and get
-   HTML back is unverified; the spike hit the Eyre login wall (item 3) before resolving it.
-   This decides the original's "works with JS disabled" write property and the CSRF story.
+1. **HTML form POSTs over Eyre — settled empirically: yes, works.** A browser can POST a
+   plain HTML form to a Gall agent over Eyre and get HTML back. The spike confirmed the full
+   loop on a zod ship: the agent binds a path with an Eyre `%connect` task (literal binding
+   `` `/'foo' ``), Eyre delivers the request to the agent's `+on-poke` arm as a
+   `%handle-http-request` mark whose vase is `[eyre-id=@ta inbound-request]`, and the agent
+   replies with `%http-response-header` / `%http-response-data` `%give` facts plus a `%kick`.
+   The request body arrives as an `octs` (byte-length + data), not a cord, so the agent hex-
+   encodes it with `crip`/`scow` and echoes it back; a `hello` body and a real form body
+   (`name=Test+Producer&kind=brewery`) both round-tripped byte-intact with `200` +
+   `text/html`. The no-JS write property holds; the CSRF story is settled by the Eyre login
+   wall (item 3) gating the bind. One deviation from `data-types.md`: the wire `$method`
+   union carries nine terms (`%'PATCH'` included), not the eight the doc lists.
 2. **Sail page serving — settled empirically: `%txt` mark, not `%hymn`.** Sail renders
    `$manx`, and the agent converts it to a `%txt` tape via `en-xml:html` (the `%hymn`→`%html`
    conversion path is not available in the desk). The rendering decision (Sail over scry) is
