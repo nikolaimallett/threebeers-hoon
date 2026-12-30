@@ -44,13 +44,13 @@ them — changing the contract requires updating this doc in the same commit.
   State persists in a `$vase` via `+on-save` / `+on-load`, versioned so an upgrade can
   migrate it — the vase is the successor to SQLite + Alembic: there is no database file
   and no migration tool, only a versioned state mold and a branch in `+on-load`.
-- **Rendering: Sail, served over Eyre scry.** Sail composes a `%hymn`
-  (`docs/upstream/hoon/sail.md`), and Eyre converts `%hymn`→`%html` when it is served
-  through scry — the server-rendered path that matches the original's Jinja2 model and keeps
-  pages viewable without JS. Settled on the authority of the vendored docs. The M0 spike
-  confirmed the desk/ship/dojo mechanics and the scry auth wall, but did not serve a Sail
-  page end-to-end (the Eyre web-login mechanism is not fully documented locally — §12). The
-  static glob + JS alternative (`app-school-full-stack`) is the fallback if scry serving
+- **Rendering: Sail, served over Eyre scry.** Sail composes a `$manx`
+  (`docs/upstream/hoon/sail.md`), and the agent converts it to a `%txt` tape via
+  `en-xml:html` — the server-rendered path that matches the original's Jinja2 model and keeps
+  pages viewable without JS. The M0 spike confirmed this end-to-end: the agent's `+on-peek`
+  arm returns a `%txt` cage, and the page is served over authenticated scry
+  (`GET /~/scry/threebeers/home.txt` with the `urbauth` cookie).
+  The static glob + JS alternative (`app-school-full-stack`) is the fallback if scry serving
   turns out to be wrong.
 - **Transport: Eyre**, the HTTP server vane. Documented browser interface is the channel
   system (JSON pokes + subscriptions over SSE, via `@urbit/http-api`) and scry
@@ -127,11 +127,26 @@ Every ship holds the full catalog and the social graph. The replication model:
 - **What rides replication:** catalog rows (drinks, producers, tags), the social graph
   (follows), and check-ins. A check-in rides to the ships that follow its author; catalog
   rows and follows ride network-wide (every ship holds them).
-- **How it moves (sketch, mechanics are milestone work):** Gall ship-to-ship. A write on
-  ship A is pushed to its peers (remote poke / subscription fact) and/or pulled by peers
-  (remote scry). A new ship bootstraps by scriing a seed ship for the full catalog, then
-  subscribes for updates. **Exact push-vs-pull wiring, peer discovery, and the bootstrap
-  contract are open (§12) and are the first things the federation milestone settles.**
+- **How it moves (settled; wiring recorded below, mechanics are M2 work):**
+  - **Transport — push for writes, pull for catch-up.** The publisher agent on ship A
+    `%gives` `%fact` gifts on a replication subscription path; subscribers (`%watch`ed
+    peers) receive them via `+on-agent`. This is the one-way push leg — Gall has no
+    request/response reply to a `%fact`, so the receiving ship must apply the fact and
+    keep its own copy.
+  - **Bootstrap — remote-scry + subscription replay.** A new ship bootstraps by scriing
+    a seed ship's published catalog page over Gall remote-scry (`.^((map ... ) %gx
+    /=threebeers=//catalog/noun)` style, format `[%gx /[ship]/[agent]/[rev]//[path]`),
+    then subscribes for live updates. The seed's `/mar` files must be present on the
+    bootstrap ship (mark validation happens on the receiving ship before delivery).
+  - **Delta catch-up on reconnect.** After a `%kick` (or a gap), the subscriber re-scries
+    the seed's published delta page using the last-seen `updated_at` as a watermark, then
+    re-subscribes. The update-log/delta-catchup pattern from `app-school-full-stack/1-types.md`
+    is the shape; `%kick` does not imply intentional eviction — resubscribe first, give up
+    only on a negative `%watch-ack`.
+  - **Peer discovery.** No central directory. Ships learn peers by operator config (the
+    desk or agent state holds a list of peer ships) and/or by being named in the seed's
+    published catalog page. The list of peers is part of the ship's own configuration —
+    not derived at runtime.
 - **Conflict avoidance (the original's discipline, carried over):**
   - Ids are client-generated (UUIDv7 or ULID) so an offline-or-remote creation needs no
     round-trip and two ships never mint the same id.
@@ -155,7 +170,9 @@ ids + tombstones + merge pointers are the whole concurrency story.
 ## 5. Data model
 
 Molds live in `sur/`. The mapping from the original's SQL tables is one-to-one except
-where identity changed. IDs: client-generated UUIDv7/ULID atoms for user-created rows;
+where identity changed; Hoon legs are hyphenated where the SQL names are underscored
+(`name-norm`, `created-at`). IDs: client-generated UUIDv7/ULID atoms for user-created
+rows;
 server/agent-generated rows use the same scheme. Timestamps: UTC. Categories: `beer`,
 `cider`, `wine`, `mead`, `spirits`, `pop` (a validated `$tas`/aura; adding a category is a
 code change).
@@ -170,7 +187,7 @@ profile                       :: per-ship; replaces `users` minus identity colum
 producer                      :: brewery/winery/distillery/meadery/cidery/popmaker/other
   id              @           :: client-generated
   name            @t
-  name_norm       @t          :: lowercased, punctuation-stripped
+  name_norm       @t          :: lowercased, punctuation-stripped, whitespace-collapsed, trimmed
   kind            _kind       :: brewery|cidery|winery|meadery|distillery|popmaker|other
   location        $:(may @t)
   notes           $:(may @t)
@@ -229,6 +246,9 @@ follow                      :: cross-ship
 
 Notes carried from the original:
 
+- **Name normalization caveat:** `cass`, the lowercaser behind `name_norm`, is
+  ASCII-only — non-ASCII letters and underscores are dropped, where the original's
+  Unicode-aware `[^\w\s]` strip keeps them. The gap is recorded, not hidden.
 - **Uniqueness intent:** one live producer per `name_norm`; one active drink per
   (`producer_id`, `name_norm`); one tag per `name_norm`. Enforced in one centralized dedupe
   routine that create/merge/sync/import all call, so a barcode criterion (M5) is a
@@ -332,25 +352,28 @@ See `roadmap.md`. Summary: M0 spike → M1 core loop (single ship) → M2 catalo
 Collected here per the `AGENTS.md` rule — say so rather than invent. The M0 spike ran
 against a zod ship: it confirmed the desk mechanics (`|new-desk` + `|mount` + rsync +
 `|commit` — the README's `|commit %mydesk` was wrong), ship boot + dojo drive through a pty
-wrapper, and the scry auth wall. It did **not** serve a Sail page end-to-end.
+wrapper, the scry auth wall, and the Eyre web-login mechanism (`POST /~/login` with
+`password=<code>` → `204` + `urbauth` cookie). The Sail page serving is now confirmed
+end-to-end (item 2).
 
 1. **HTML form POSTs over Eyre — still open.** The local docs document writes as channel
    pokes (JSON), not HTML form POSTs. Whether a browser can POST a form to an agent and get
    HTML back is unverified; the spike hit the Eyre login wall (item 3) before resolving it.
    This decides the original's "works with JS disabled" write property and the CSRF story.
-2. **Sail page serving — settled by the docs: scry paths, not clean URLs.** Sail renders
-   `%hymn`/`%elem`, and Eyre converts to `%html` "if requested through Eyre's scry interface"
-   (`docs/upstream/hoon/sail.md`). The rendering decision (Sail over scry) is recorded in §2;
-   empirical confirmation is pending on item 3.
-3. **Eyre vane reference not fully vendored — and the web-login mechanism is not local.**
-   `docs/upstream/urbit-os/kernel/` carries only `clay` and `gall`; the full Eyre vane docs
-   are not local. The scry interface requires an authenticated ship session (unauthenticated
-   → `403 missing`; the ship sets an `urbauth` cookie), but the `/~/login` code-exchange flow
-   is not covered by the vendored docs. This blocked the spike's empirical Sail confirmation;
-   resolving it needs the full Eyre docs or a ship that can be logged into.
-4. **Federation mechanics.** Push-vs-pull wiring, peer discovery (how a ship learns about
-   the network), and the bootstrap contract (how a new ship gets the full catalog) are open.
-   The first federation milestone settles them; §4 sketches the constraints they must meet.
+2. **Sail page serving — settled empirically: `%txt` mark, not `%hymn`.** Sail renders
+   `$manx`, and the agent converts it to a `%txt` tape via `en-xml:html` (the `%hymn`→`%html`
+   conversion path is not available in the desk). The rendering decision (Sail over scry) is
+   recorded in §2; the spike confirmed the `%txt` path works end-to-end.
+3. **Eyre vane reference — resolved by vendoring.** `docs/upstream/urbit-os/kernel/eyre/`
+   now carries the full Eyre vane docs (vendored in the M0 spike). The web-login mechanism is
+   documented: `POST /~/login` with body `password=<code>` (the code from `+code` in the dojo)
+   returns `204` + an `urbauth-~zod` cookie; the cookie authenticates subsequent scry requests.
+   The spike confirmed this works on the public web interface (port 80), though the loopback
+   API port (12321) returns `500` for `/~/login` — the public port is the correct one to use.
+4. **Federation mechanics — settled (design-only).** Push for writes (`%fact` gifts on a
+   replication subscription path), pull for catch-up (remote-scry bootstrap + delta
+   resync on `%kick`), peer discovery via operator config. The wiring is recorded in §4;
+   the empirical multi-ship test is deferred to a later milestone.
 5. **Merge-tool audience.** With no app accounts, is the merge tool ship-owner-only, or
    open to any catalog writer (since merges propagate)? Open.
 6. **Backup mechanism.** Copying the vase / ship data — the exact supported path is open.

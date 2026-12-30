@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Vendor the official Urbit docs (https://docs.urbit.org) into docs/upstream/.
 #
+# This script is a one-time updater for refreshing the vendored copy; it is
+# not part of the normal build. The repo is self-contained after the first
+# run - the agent never needs the internet.
+#
 # Every docs.urbit.org page has a .md version: append .md to the page URL.
 # Run once, review, commit. After this the repo is self-contained and the
 # agent never needs the internet.
@@ -63,6 +67,14 @@ PAGES=(
   "urbit-os/kernel/gall/data-types"
   "urbit-os/kernel/gall/scry"
   "urbit-os/kernel/clay/filesystem"
+  "urbit-os/kernel/eyre"
+  "urbit-os/kernel/eyre/eauth"
+  "urbit-os/kernel/eyre/external-api-ref"
+  "urbit-os/kernel/eyre/guide"
+  "urbit-os/kernel/eyre/tasks"
+  "urbit-os/kernel/eyre/data-types"
+  "urbit-os/kernel/eyre/scry"
+  "urbit-os/base/threads/http-api"
   "hoon/basic"
   "hoon/advanced"
   "hoon/arvo"

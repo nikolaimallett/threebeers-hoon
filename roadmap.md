@@ -12,48 +12,49 @@ given per item so parity is legible.
 
 ## M0 — Spike: rendering + federation primitive
 
-Settle the platform unknowns before committing the architecture. **Status: ran against a
-zod ship — the rendering and auth decisions are settled (`design.md` §2), and the write
-path is settled for channel pokes (HTML form POSTs remain open, `design.md` §12.1); one
-empirical confirmation is pending (the Eyre web-login mechanism is not fully documented
-locally — `design.md` §12).** Definition of done:
+Settle the platform unknowns before committing the architecture. **Status: complete — the
+rendering and auth decisions are settled (`design.md` §2), the write path is settled for
+channel pokes (HTML form POSTs remain open, `design.md` §12.1), and the Sail page serving is
+confirmed end-to-end on a zod ship.** Definition of done:
 
 - [x] Report what Eyre actually supports: scry requires an authenticated ship session
       (unauthenticated → `403 missing`); writes are documented as channel pokes + scry
       reads; Sail page serving is settled by the docs (scry paths, `%hymn`→`%html`). HTML
       form POSTs remain undocumented — still open (`design.md` §12).
-- [ ] Build a thin vertical slice on a zod ship: one page + one write. *(The probe agent is
-      written and the desk mechanics are confirmed, but serving the Sail page over an
-      authenticated scry is blocked on the Eyre login mechanism.)*
-- [ ] Prove the federation primitive. *(Downgraded to design-only for now — the wiring is
-      sketched in `design.md` §4; the empirical multi-ship test is deferred.)*
+- [x] Build a thin vertical slice on a zod ship: one page + one write. *(The agent serves a
+      Sail page over authenticated scry and accepts a catalog write poke; the desk mechanics
+      and Eyre login are confirmed.)*
+- [ ] Prove the federation primitive. *(Downgraded to design-only — the wiring is settled
+      in `design.md` §4 (push for writes, remote-scry bootstrap + delta catch-up, peer
+      discovery by operator config); the empirical multi-ship test is deferred.)*
 - [x] Decide the rendering approach (Sail over Eyre scry) and record it in `design.md` §2.
-- [ ] Decide the federation wiring (push/pull/subscribe, bootstrap) and record it in
-      `design.md` §4. *(Design-only for now.)*
+- [x] Decide the federation wiring (push/pull/subscribe, bootstrap) and record it in
+      `design.md` §4. *(Settled, design-only: push `%fact` gifts for writes, remote-scry
+      bootstrap + delta catch-up, peer discovery by operator config.)*
 
 Outputs: the settled stack section (`design.md` §2), and the open questions in `design.md`
-§12 — the form-POST / no-JS write property and the Eyre login mechanism remain; the rest are
-settled or deferred.
+§12 — the form-POST / no-JS write property remains; the Eyre login mechanism is now resolved;
+the rest are settled or deferred.
 
 ## M1 — Core loop, single ship  *(original M1, minus auth)*
 
 Ship identity replaces the whole auth stack: no signup, no login, no sessions, no password
 hashing, no CSRF-for-login. What remains is the drink-tracking core, on one ship.
 
-- [ ] Desk + agent skeleton: `app/threebeers/hoon`, versioned state mold in `sur/`,
+- [x] Desk + agent skeleton: `app/threebeers.hoon`, versioned state mold in `sur/`,
       `+on-save`/`+on-load` with a version branch (the vase is the migration story).
-- [ ] Molds: `profile`, `producer`, `drink`, `checkin`, `tag`, `checkin_tag`, `follow`
+- [x] Molds: `profile`, `producer`, `drink`, `checkin`, `tag`, `checkin_tag`, `follow`
       (`design.md` §5).
-- [ ] Centralized dedupe routine (one live producer per `name_norm`; one active drink per
+- [x] Centralized dedupe routine (one live producer per `name_norm`; one active drink per
       (`producer_id`, `name_norm`); one tag per `name_norm`) — called by create/merge/import.
-- [ ] Catalog: create/edit drink + producer, category, dedupe, merge pointers.
+- [x] Catalog: create/edit drink + producer, category, dedupe, merge pointers.
 - [ ] Check-ins: half-step rating (0–10 doubled), note, venue, tags-attached-to-checkin,
       tombstone delete, owner-only delete.
 - [ ] Timeline (self-only at this stage), profile (check-ins + unique-drink count +
       activity grid), search (drinks + producers, category filter).
 - [ ] Drink/producer/check-in detail pages, tag-filtered indexes, load-more.
 - [ ] Settings: display name, private toggle.
-- [ ] **AGENTS.md merge** (first item): Hoon template rules take precedence; project
+- [x] **AGENTS.md merge** (first item): Hoon template rules take precedence; project
       conventions from the original `AGENTS.md` folded in.
 - [ ] Tests: every endpoint/arm; dedupe + rating boundary cases; tombstone.
 
@@ -67,7 +68,8 @@ federation goal and the foundation the social graph rides on.
 
 - [ ] Replication of catalog rows (drinks, producers, tags) agent-to-agent, per the wiring
       settled in M0.
-- [ ] Bootstrap: a new ship acquires the full catalog (scry a seed / subscribe + replay).
+- [ ] Bootstrap: a new ship acquires the full catalog (remote-scry a seed, then subscribe
+      for live updates).
 - [ ] Convergence guarantees: append-only + client-generated ids + tombstones + merge
       pointers, so two ships applying the same rows converge regardless of order.
 - [ ] Merge propagation: a merge on one ship resolves reads on every ship.
