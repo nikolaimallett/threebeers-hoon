@@ -44,13 +44,13 @@ them — changing the contract requires updating this doc in the same commit.
   State persists in a `$vase` via `+on-save` / `+on-load`, versioned so an upgrade can
   migrate it — the vase is the successor to SQLite + Alembic: there is no database file
   and no migration tool, only a versioned state mold and a branch in `+on-load`.
-- **Rendering: Sail, served over Eyre scry.** Sail composes a `%hymn`
-  (`docs/upstream/hoon/sail.md`), and Eyre converts `%hymn`→`%html` when it is served
-  through scry — the server-rendered path that matches the original's Jinja2 model and keeps
-  pages viewable without JS. Settled on the authority of the vendored docs. The M0 spike
-  confirmed the desk/ship/dojo mechanics and the scry auth wall, but did not serve a Sail
-  page end-to-end (the Eyre web-login mechanism is not fully documented locally — §12). The
-  static glob + JS alternative (`app-school-full-stack`) is the fallback if scry serving
+- **Rendering: Sail, served over Eyre scry.** Sail composes a `$manx`
+  (`docs/upstream/hoon/sail.md`), and the agent converts it to a `%txt` tape via
+  `en-xml:html` — the server-rendered path that matches the original's Jinja2 model and keeps
+  pages viewable without JS. The M0 spike confirmed this end-to-end: the agent's `+on-peek`
+  arm returns a `%txt` cage, and the page is served over authenticated scry
+  (`GET /~/scry/threebeers/home.txt` with the `urbauth` cookie).
+  The static glob + JS alternative (`app-school-full-stack`) is the fallback if scry serving
   turns out to be wrong.
 - **Transport: Eyre**, the HTTP server vane. Documented browser interface is the channel
   system (JSON pokes + subscriptions over SSE, via `@urbit/http-api`) and scry
@@ -337,22 +337,24 @@ See `roadmap.md`. Summary: M0 spike → M1 core loop (single ship) → M2 catalo
 Collected here per the `AGENTS.md` rule — say so rather than invent. The M0 spike ran
 against a zod ship: it confirmed the desk mechanics (`|new-desk` + `|mount` + rsync +
 `|commit` — the README's `|commit %mydesk` was wrong), ship boot + dojo drive through a pty
-wrapper, and the scry auth wall. It did **not** serve a Sail page end-to-end.
+wrapper, the scry auth wall, and the Eyre web-login mechanism (`POST /~/login` with
+`password=<code>` → `204` + `urbauth` cookie). The Sail page serving is now confirmed
+end-to-end (item 2).
 
 1. **HTML form POSTs over Eyre — still open.** The local docs document writes as channel
    pokes (JSON), not HTML form POSTs. Whether a browser can POST a form to an agent and get
    HTML back is unverified; the spike hit the Eyre login wall (item 3) before resolving it.
    This decides the original's "works with JS disabled" write property and the CSRF story.
-2. **Sail page serving — settled by the docs: scry paths, not clean URLs.** Sail renders
-   `%hymn`/`%elem`, and Eyre converts to `%html` "if requested through Eyre's scry interface"
-   (`docs/upstream/hoon/sail.md`). The rendering decision (Sail over scry) is recorded in §2;
-   empirical confirmation is pending on item 3.
-3. **Eyre vane reference not fully vendored — and the web-login mechanism is not local.**
-   `docs/upstream/urbit-os/kernel/` carries only `clay` and `gall`; the full Eyre vane docs
-   are not local. The scry interface requires an authenticated ship session (unauthenticated
-   → `403 missing`; the ship sets an `urbauth` cookie), but the `/~/login` code-exchange flow
-   is not covered by the vendored docs. This blocked the spike's empirical Sail confirmation;
-   resolving it needs the full Eyre docs or a ship that can be logged into.
+2. **Sail page serving — settled empirically: `%txt` mark, not `%hymn`.** Sail renders
+   `$manx`, and the agent converts it to a `%txt` tape via `en-xml:html` (the `%hymn`→`%html`
+   conversion path is not available in the desk). The rendering decision (Sail over scry) is
+   recorded in §2; the spike confirmed the `%txt` path works end-to-end.
+3. **Eyre vane reference — resolved by vendoring.** `docs/upstream/urbit-os/kernel/eyre/`
+   now carries the full Eyre vane docs (vendored in the M0 spike). The web-login mechanism is
+   documented: `POST /~/login` with body `password=<code>` (the code from `+code` in the dojo)
+   returns `204` + an `urbauth-~zod` cookie; the cookie authenticates subsequent scry requests.
+   The spike confirmed this works on the public web interface (port 80), though the loopback
+   API port (12321) returns `500` for `/~/login` — the public port is the correct one to use.
 4. **Federation mechanics.** Push-vs-pull wiring, peer discovery (how a ship learns about
    the network), and the bootstrap contract (how a new ship gets the full catalog) are open.
    The first federation milestone settles them; §4 sketches the constraints they must meet.
