@@ -127,11 +127,26 @@ Every ship holds the full catalog and the social graph. The replication model:
 - **What rides replication:** catalog rows (drinks, producers, tags), the social graph
   (follows), and check-ins. A check-in rides to the ships that follow its author; catalog
   rows and follows ride network-wide (every ship holds them).
-- **How it moves (sketch, mechanics are milestone work):** Gall ship-to-ship. A write on
-  ship A is pushed to its peers (remote poke / subscription fact) and/or pulled by peers
-  (remote scry). A new ship bootstraps by scriing a seed ship for the full catalog, then
-  subscribes for updates. **Exact push-vs-pull wiring, peer discovery, and the bootstrap
-  contract are open (§12) and are the first things the federation milestone settles.**
+- **How it moves (settled; wiring recorded below, mechanics are M2 work):**
+  - **Transport — push for writes, pull for catch-up.** The publisher agent on ship A
+    `%gives` `%fact` gifts on a replication subscription path; subscribers (`%watch`ed
+    peers) receive them via `+on-agent`. This is the one-way push leg — Gall has no
+    request/response reply to a `%fact`, so the receiving ship must apply the fact and
+    keep its own copy.
+  - **Bootstrap — remote-scry + subscription replay.** A new ship bootstraps by scriing
+    a seed ship's published catalog page over Gall remote-scry (`.^((map ... ) %gx
+    /=threebeers=//catalog/noun)` style, format `[%gx /[ship]/[agent]/[rev]//[path]`),
+    then subscribes for live updates. The seed's `/mar` files must be present on the
+    bootstrap ship (mark validation happens on the receiving ship before delivery).
+  - **Delta catch-up on reconnect.** After a `%kick` (or a gap), the subscriber re-scries
+    the seed's published delta page using the last-seen `updated_at` as a watermark, then
+    re-subscribes. The update-log/delta-catchup pattern from `app-school-full-stack/1-types.md`
+    is the shape; `%kick` does not imply intentional eviction — resubscribe first, give up
+    only on a negative `%watch-ack`.
+  - **Peer discovery.** No central directory. Ships learn peers by operator config (the
+    desk or agent state holds a list of peer ships) and/or by being named in the seed's
+    published catalog page. The list of peers is part of the ship's own configuration —
+    not derived at runtime.
 - **Conflict avoidance (the original's discipline, carried over):**
   - Ids are client-generated (UUIDv7 or ULID) so an offline-or-remote creation needs no
     round-trip and two ships never mint the same id.
@@ -355,9 +370,10 @@ end-to-end (item 2).
    returns `204` + an `urbauth-~zod` cookie; the cookie authenticates subsequent scry requests.
    The spike confirmed this works on the public web interface (port 80), though the loopback
    API port (12321) returns `500` for `/~/login` — the public port is the correct one to use.
-4. **Federation mechanics.** Push-vs-pull wiring, peer discovery (how a ship learns about
-   the network), and the bootstrap contract (how a new ship gets the full catalog) are open.
-   The first federation milestone settles them; §4 sketches the constraints they must meet.
+4. **Federation mechanics — settled (design-only).** Push for writes (`%fact` gifts on a
+   replication subscription path), pull for catch-up (remote-scry bootstrap + delta
+   resync on `%kick`), peer discovery via operator config. The wiring is recorded in §4;
+   the empirical multi-ship test is deferred to a later milestone.
 5. **Merge-tool audience.** With no app accounts, is the merge tool ship-owner-only, or
    open to any catalog writer (since merges propagate)? Open.
 6. **Backup mechanism.** Copying the vase / ship data — the exact supported path is open.

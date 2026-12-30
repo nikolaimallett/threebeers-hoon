@@ -24,11 +24,13 @@ confirmed end-to-end on a zod ship.** Definition of done:
 - [x] Build a thin vertical slice on a zod ship: one page + one write. *(The agent serves a
       Sail page over authenticated scry and accepts a catalog write poke; the desk mechanics
       and Eyre login are confirmed.)*
-- [ ] Prove the federation primitive. *(Downgraded to design-only for now — the wiring is
-      sketched in `design.md` §4; the empirical multi-ship test is deferred.)*
+- [ ] Prove the federation primitive. *(Downgraded to design-only — the wiring is settled
+      in `design.md` §4 (push for writes, remote-scry bootstrap + delta catch-up, peer
+      discovery by operator config); the empirical multi-ship test is deferred.)*
 - [x] Decide the rendering approach (Sail over Eyre scry) and record it in `design.md` §2.
-- [ ] Decide the federation wiring (push/pull/subscribe, bootstrap) and record it in
-      `design.md` §4. *(Design-only for now.)*
+- [x] Decide the federation wiring (push/pull/subscribe, bootstrap) and record it in
+      `design.md` §4. *(Settled, design-only: push `%fact` gifts for writes, remote-scry
+      bootstrap + delta catch-up, peer discovery by operator config.)*
 
 Outputs: the settled stack section (`design.md` §2), and the open questions in `design.md`
 §12 — the form-POST / no-JS write property remains; the Eyre login mechanism is now resolved;
@@ -66,7 +68,8 @@ federation goal and the foundation the social graph rides on.
 
 - [ ] Replication of catalog rows (drinks, producers, tags) agent-to-agent, per the wiring
       settled in M0.
-- [ ] Bootstrap: a new ship acquires the full catalog (scry a seed / subscribe + replay).
+- [ ] Bootstrap: a new ship acquires the full catalog (remote-scry a seed, then subscribe
+      for live updates).
 - [ ] Convergence guarantees: append-only + client-generated ids + tombstones + merge
       pointers, so two ships applying the same rows converge regardless of order.
 - [ ] Merge propagation: a merge on one ship resolves reads on every ship.

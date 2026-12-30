@@ -23,7 +23,7 @@ Flow list:
 | Core loop (M1) | check-in · create drink · create producer · edit drink/producer · search · drink detail · producer detail · check-in detail · timeline · profile |
 | Community (M3) | follow/unfollow · merge · Untappd import |
 | Cross-cutting | privacy model · error & edge states |
-| Federation | replication (sketch) |
+| Federation | replication (settled wiring) |
 
 ---
 
@@ -398,23 +398,22 @@ admin-mediated account deletion.
 
 ---
 
-## Federation flows (sketch)
+## Federation flows (settled wiring)
 
-New design space — the original had none. Mechanics are settled by M0/M2 (`design.md` §4,
-`roadmap.md`). The shape, as decided:
+New design space — the original had none. The wiring is settled in `design.md` §4 (push
+`%fact` gifts for writes, remote-scry bootstrap + delta catch-up, peer discovery by
+operator config); empirical multi-ship testing is deferred. The shape, as decided:
 
 - **Catalog replication:** a drink/producer/tag created or edited on one ship rides
   replication to every ship; merges and tombstones ride too, so a replaced row is dropped
   and a deleted row stops counting.
 - **Social replication:** follows ride network-wide; a check-in rides to the ships that
   follow its author.
-- **Bootstrap:** a new ship acquires the full catalog (scry a seed / subscribe + replay),
-  then keeps current via replication.
+- **Bootstrap:** a new ship acquires the full catalog (remote-scry a seed, then subscribe
+  for live updates), then keeps current via replication.
 - **Convergence:** append-only + client-generated ids + tombstones + merge pointers mean
   two ships applying the same rows converge regardless of order. No conflict resolution —
   that is the whole story.
-
-This sketch will be fleshed into full flows before the federation milestone is built.
 
 ---
 
