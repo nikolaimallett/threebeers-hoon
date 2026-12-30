@@ -12,6 +12,11 @@
 ::  that moves a drink to a missing producer is as dangling as a create that
 ::  does, so the FK refusal applies to both.
 ::
+::  valid-rating pins the check-in rating contract (design.md §5): the doubled
+::  half-step is 0-10 (0 is the floor, 10 == 5.0), ~ is none. The check-in
+::  write path (M1) calls this before storing a rating; a rating outside
+::  0-10 is a refusal, not a stored value.
+::
 /-  *catalog
 /-  *drink
 /-  *producer
@@ -21,6 +26,12 @@
   |=  raw=@t
   ^-  ?
   !=((name-norm raw) '')
+::
+++  valid-rating
+  |=  rating=(unit @ud)
+  ^-  ?
+  ?~  rating  %.y            ::  ~ is none - always valid
+  (lte u.rating 10)          ::  0-10 doubled half-step; 0 is the floor
 ::
 ++  new-producer
   |=  [id=@ name=@t kind=kind location=(unit @t) notes=(unit @t) author=@p at=@da]

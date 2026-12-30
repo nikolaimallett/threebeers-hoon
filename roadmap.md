@@ -41,7 +41,7 @@ the rest are settled or deferred.
 Ship identity replaces the whole auth stack: no signup, no login, no sessions, no password
 hashing, no CSRF-for-login. What remains is the drink-tracking core, on one ship.
 
-- [x] Desk + agent skeleton: `app/threebeers/hoon`, versioned state mold in `sur/`,
+- [x] Desk + agent skeleton: `app/threebeers.hoon`, versioned state mold in `sur/`,
       `+on-save`/`+on-load` with a version branch (the vase is the migration story).
 - [x] Molds: `profile`, `producer`, `drink`, `checkin`, `tag`, `checkin_tag`, `follow`
       (`design.md` §5).

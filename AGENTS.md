@@ -138,16 +138,23 @@ Ship-verified on the spike pier — build on this, do not re-derive:
   from other desks, so it is vendored verbatim into `lib/` (stdlib-only, builds in
   any desk). Run the suite with `-test /=threebeers=/tests/lib/dedupe ~`; all three
   `name-norm` arms pass (`ok=%.y`).
+- **Vendored base-desk files** (not written for this project; copied verbatim from
+  `%base` so the desk builds standalone): `lib/test.hoon`, `lib/dbug.hoon`,
+  `lib/default-agent.hoon`, `lib/skeleton.hoon`, and the seven `mar/` defaults
+  (`noun`, `txt`, `json`, `mime`, `bill`, `kelvin`, `hoon`). `app/threebeers.hoon`
+  depends on `dbug` + `default-agent` via `/+`; do not hand-edit these — re-copy
+  from `%base` when upgrading.
 
 ## Project layout
 
 ```
-app/   Gall agents (apps), one directory per app: app/<name>/hoon
+app/   Gall agents (apps): app/<name>.hoon (flat file, per the desk skeleton)
 lib/   libraries imported with /+  (i.e. /lib/foo.hoon)
 sur/   molds and data types imported with /-  (i.e. /sur/foo.hoon)
 mar/   mark conversion files (data format <-> Hoon types)
 gen/   command-line generators
 docs/  the local Hoon reference (above)
+tests/ unit tests, run as -test threads
 ```
 
 Imports: `/-  face` pulls `/sur/face.hoon`; `/+  face` pulls `/lib/foo.hoon`. Both take

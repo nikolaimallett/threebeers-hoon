@@ -80,6 +80,8 @@
     $(rows t.rows)
 ::
 ++  find-dup-tag
+  ::  tags are global and never merged, so there is no merged/inactive skip
+  ::  here: a name match is always a duplicate (unlike producer/drink above).
   |=  [tags=(map @ tag) norm=@t]
   ^-  (unit @)
   =/  rows  ~(tap by tags)

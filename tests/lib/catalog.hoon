@@ -95,4 +95,24 @@
   %+  expect-eq
     !>  (some at)
     !>  updated-at.row
+::
+++  test-valid-rating-none-allowed
+  %+  expect-eq
+    !>  %.y
+    !>  (valid-rating ~)
+::
+++  test-valid-rating-floor-allowed
+  %+  expect-eq
+    !>  %.y
+    !>  (valid-rating (some 0))
+::
+++  test-valid-rating-ceiling-allowed
+  %+  expect-eq
+    !>  %.y
+    !>  (valid-rating (some 10))
+::
+++  test-valid-rating-over-ceiling-refused
+  %+  expect-eq
+    !>  %.n
+    !>  (valid-rating (some 11))
 --
