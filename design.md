@@ -332,6 +332,13 @@ surface.
   edited (design.md §5).
 - **Tag id** — `(shax name)`: the same name yields the same id on every ship, so tag
   resolution is idempotent across ships and imports.
+- **Settings** — a poke carries `settings-action` (`sur/settings-action.hoon`):
+  `[%update-display-name name]` or `[%toggle-private flag]`. The ship's `@p` is fixed;
+  only the display name is editable. Rules rebuild the whole profile cell (all four
+  fields: `ship`, `display-name`, `private`, `created-at`) — `display-name` is `(unit
+  @t)`, so the typed name is `+some`'d; the private flag flips with loobean not (`?!`).
+  The poke is the self-view; the toggle lands in M3 as the enforcement point for other
+  ships' surfaces.
 
 ### Sync rules (carried from the original)
 

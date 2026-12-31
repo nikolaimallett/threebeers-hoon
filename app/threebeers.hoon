@@ -12,7 +12,7 @@
 ::  rather than the base-desk as-octs:mimes:html. octs is [p=@ud q=@]: the
 ::  byte-length of the data and the data itself.
 ::
-/-  *catalog, *state, *eyre
+/-  *catalog, *state, *eyre, *settings-action
 /+  default-agent, dbug, *catalog, *views
 |%
 +$  card  card:agent:gall
@@ -83,13 +83,16 @@
       %noun
     ::  the poke carries a write action, %bind (the Eyre spike trigger), or
     ::  garbage. q.vase is an atom for %bind; a cell for a write action.
-    ::  Write actions come in two shapes: the bare create-producer cell (M0,
-    ::  head is the @ id) and the head-tagged checkin-action cell (M1, head
-    ::  is the @tas operation). Discriminate on the head's membership in the
-    ::  action terms - not its aura, since any atom nests into @tas.
+    ::  Write actions come in three shapes: the bare create-producer cell (M0,
+    ::  head is the @ id), the head-tagged checkin-action cell (M1, head is the
+    ::  @tas operation), and the head-tagged settings-action cell (M1 settings,
+    ::  head is the @tas operation). Discriminate on the head's membership in
+    ::  the action terms - not its aura, since any atom nests into @tas.
     ?.  ?=(@ q.vase)
       ?.  ?|  ?=(%create-checkin -.q.vase)
               ?=(%delete-checkin -.q.vase)
+              ?=(%update-display-name -.q.vase)
+              ?=(%toggle-private -.q.vase)
           ==
         ::  bare create-producer (M0 slice): the rules build the row, the
         ::  poke layer just stores it (lib/catalog).
@@ -97,7 +100,7 @@
         =/  new-producer  (put-producer producers.state act our.bowl now.bowl)
         =/  updated-producers  (~(put by producers.state) id.act new-producer)
         `this(state state(producers updated-producers))
-      ::  head-tagged checkin action (M1): branch on the operation
+      ::  head-tagged action (M1): branch on the operation
       ?+    -.q.vase  (on-poke:def mark vase)
           %create-checkin
         ::  the rules resolve the tags and build the row, returning the
@@ -117,6 +120,26 @@
         =/  row  (tombstone-checkin checkins.state act our.bowl)
         =/  updated-checkins  (~(put by checkins.state) id.row row)
         `this(state state(checkins updated-checkins))
+      ::
+          %update-display-name
+        ::  settings actions (flows.md): the rules set the display name and
+        ::  rebuild the profile (lib/catalog); the poke layer just stores it.
+        ::  The poke is the self-view, so the ship is fixed (our.bowl).
+        =/  act  !<(settings-action vase)
+        ?-  -.act
+            %update-display-name
+          =/  updated-profile  (settings-update-display-name profile.state name.act)
+          `this(state state(profile updated-profile))
+            %toggle-private
+          ~|  "update-display-name called with a toggle"  !!
+        ==
+      ::
+          %toggle-private
+        ::  settings action (flows.md): the rule flips the private flag and
+        ::  rebuilds the profile (lib/catalog); the poke layer stores it.
+        ::  No field access on the decoded union, so no inner switch.
+        =/  updated-profile  (settings-toggle-private profile.state)
+        `this(state state(profile updated-profile))
       ==
     ::  Eyre spike trigger: q.vase is %bind, so bind /foo
     ?.  =(q.vase %bind)

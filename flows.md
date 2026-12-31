@@ -74,6 +74,11 @@ Account deletion is not self-serve in the original (admin-mediated); with ship i
 there is no account to delete — a ship leaving the network is a federation concern, not an
 admin action. Recorded as removed.
 
+**Write shape:** each section saves via a `settings-action` poke (`sur/settings-action.hoon`)
+— `[%update-display-name name]` / `[%toggle-private flag]`. The agent rebuilds the whole
+profile cell and returns it; the `?saved=` banner rides the redirect. The private toggle
+is the M3 enforcement point — 0.2.0 lands the toggle and self-view only.
+
 ---
 
 ## Core loop (M1)

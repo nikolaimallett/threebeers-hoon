@@ -25,6 +25,11 @@
 /-  *drink
 /-  *producer
 |%
++$  search-result
+  $:  drinks=(list drink)
+      producers=(list producer)
+  ==
+::
 ++  live-checkins
   |=  checkins=(map @ checkin)
   ^-  (list checkin)

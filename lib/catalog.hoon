@@ -30,7 +30,7 @@
 ::  Style: every condition is a nested ?: (like lib/dedupe); the tag loops
 ::  recurse with $(rows t.rows, ...) multi-limb updates.
 ::
-/-  *catalog, *checkin, *checkin-action, *drink, *producer, *tag
+/-  *catalog, *checkin, *checkin-action, *drink, *profile, *producer, *settings-action, *tag
 /+  *dedupe
 |%
 ++  valid-name
@@ -233,4 +233,14 @@
       ~|  "not your checkin"  !!
     `checkin`[id.row user-id.row drink-id.row rating.row note.row venue.row created-at.row logged-at.row %.y imported-from.row source-checkin-id.row]
   ==
+::
+++  settings-update-display-name
+  |=  [prof=profile name=@t]
+  ^-  profile
+  [ship.prof display-name=(some name) private.prof created-at.prof]
+::
+++  settings-toggle-private
+  |=  prof=profile
+  ^-  profile
+  [ship.prof display-name.prof private=!private.prof created-at.prof]
 --

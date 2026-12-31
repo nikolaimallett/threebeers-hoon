@@ -53,7 +53,7 @@ hashing, no CSRF-for-login. What remains is the drink-tracking core, on one ship
 - [x] Timeline (self-only at this stage), profile (check-ins + unique-drink count +
       activity grid), search (drinks + producers, category filter).
 - [x] Drink/producer/check-in detail pages, tag-filtered indexes, load-more.
-- [ ] Settings: display name, private toggle.
+- [x] Settings: display name, private toggle.
 - [x] **AGENTS.md merge** (first item): Hoon template rules take precedence; project
       conventions from the original `AGENTS.md` folded in.
 - [x] Tests: every endpoint/arm; dedupe + rating boundary cases; tombstone.

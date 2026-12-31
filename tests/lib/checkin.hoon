@@ -6,6 +6,9 @@
 ::  dangling-drink FK, the duplicate-id refusal, and the owner-only
 ::  tombstone delete. Each refusal is a `!!` crash with a `~|` reason.
 ::
+::  The settings rules (lib/catalog) are tested here too: display-name set
+::  and private-flag flip each rebuild the profile cell (sur/profile.hoon).
+::
 ::  put-checkin returns a resolved-checkin (sur/checkin.hoon): the tag map
 ::  is tag-map.resolved, the id set is tag-ids.resolved, and the row is
 ::  row.resolved. Refusals are trapped with `expect-fail`, which expects a
@@ -25,6 +28,7 @@
 /-  *checkin
 /-  *checkin-action
 /-  *drink
+/-  *profile
 /-  *producer
 /-  *tag
 /+  *test, *dedupe, *catalog
@@ -150,4 +154,51 @@
 ::
 ++  test-delete-checkin-missing-refused
   (expect-fail |.((tombstone-checkin checkins [%delete-checkin '0x1'] author)))
+::
+::  settings rules (lib/catalog): the profile cell is rebuilt field by field;
+::  these pin that the display name is +some'd and the private flag flips.
+::  Field access on a formula result must be bound first (the inline
+::  `field.(formula)` sugar is a syntax error).
+::
+++  seeded-profile
+  ^-  profile
+  [author ~ %.y at]
+::
+++  test-settings-display-name-set
+  =/  prof  (settings-update-display-name seeded-profile 'alice')
+  %+  expect-eq
+    !>  (some 'alice')
+    !>  display-name.prof
+::
+++  test-settings-display-name-replaces-old
+  =/  old  (settings-update-display-name seeded-profile 'alice')
+  =/  prof  (settings-update-display-name old 'bob')
+  %+  expect-eq
+    !>  (some 'bob')
+    !>  display-name.prof
+::
+++  test-settings-private-toggled-once
+  =/  prof  (settings-toggle-private seeded-profile)
+  %+  expect-eq
+    !>  %.n
+    !>  private.prof
+::
+++  test-settings-private-toggled-twice
+  =/  flipped  (settings-toggle-private seeded-profile)
+  =/  prof  (settings-toggle-private flipped)
+  %+  expect-eq
+    !>  %.y
+    !>  private.prof
+::
+++  test-settings-ship-preserved
+  =/  prof  (settings-update-display-name seeded-profile 'alice')
+  %+  expect-eq
+    !>  author
+    !>  ship.prof
+::
+++  test-settings-created-at-preserved
+  =/  prof  (settings-toggle-private seeded-profile)
+  %+  expect-eq
+    !>  at
+    !>  created-at.prof
 --
