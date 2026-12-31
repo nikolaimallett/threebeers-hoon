@@ -126,6 +126,16 @@
     !>  (some seeded-tag)
     !>  (~(get by tag-map.resolved) (tag-id 'hazy'))
 ::
+::  two raw names in one check-in that normalize equal must collapse to one
+::  tag (one tag per name_norm): the id set is resolved against the updated
+::  tag map, so the second name hits the first.
+::
+++  test-create-checkin-dup-raw-names-collapse
+  =+  with-drink=(~(put by drinks) '0x1' seeded-drink)
+  =+  resolved=(put-checkin checkins with-drink tags [%create-checkin '0x1' '0x1' ~ ~ ~ ~['hazy' 'HAZY']] author at)
+  %+  expect-eq
+    !>  1
+    !>  (lent ~(tap in tag-ids.resolved))
 ::
 ++  test-create-checkin-empty-tag-name-refused
   =+  with-drink=(~(put by drinks) '0x1' seeded-drink)

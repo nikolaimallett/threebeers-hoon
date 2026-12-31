@@ -208,8 +208,11 @@
       ~|  "no such drink"  !!
     ?.  (valid-rating rating.act)
       ~|  "rating out of range"  !!
+    ::  resolve the tag map first, then the ids against the resolved map: a
+    ::  check-in posting two raw names that normalize equal must collapse to
+    ::  one id, not two (one tag per name_norm, design.md §5).
     =/  tag-map  (resolve-tags tags tags.act author at)
-    =/  tag-ids  (resolve-ids tags tags.act)
+    =/  tag-ids  (resolve-ids tag-map tags.act)
     =/  row  (new-checkin id.act author drink-id.act rating.act note.act venue.act at)
     `resolved-checkin`[tag-map tag-ids row]
   ::
