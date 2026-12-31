@@ -180,6 +180,15 @@
     !>  (some 'alice')
     !>  display-name.prof
 ::
+::  the display name is validated: empty normalizes to '' and is refused
+::  (flows.md settings), so a blank or whitespace-only name crashes.
+::
+++  test-settings-display-name-empty-refused
+  (expect-fail |.((settings-update-display-name seeded-profile '')))
+::
+++  test-settings-display-name-whitespace-refused
+  (expect-fail |.((settings-update-display-name seeded-profile '   ')))
+::
 ++  test-settings-display-name-replaces-old
   =/  old  (settings-update-display-name seeded-profile 'alice')
   =/  prof  (settings-update-display-name old 'bob')

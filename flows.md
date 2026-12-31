@@ -70,9 +70,10 @@ original's "change password" section is **removed** — there is no password.
 (`?saved=profile|privacy`), allowlisted.
 
 **Notes:** the ship's identity (its `@p`) is fixed — only the display name is editable.
-Account deletion is not self-serve in the original (admin-mediated); with ship identity
-there is no account to delete — a ship leaving the network is a federation concern, not an
-admin action. Recorded as removed.
+The display name is validated: non-empty after trimming (a blank or whitespace-only name
+is a validation error, inline, form preserved). Account deletion is not self-serve in the
+original (admin-mediated); with ship identity there is no account to delete — a ship
+leaving the network is a federation concern, not an admin action. Recorded as removed.
 
 **Write shape:** each section saves via a `settings-action` poke (`sur/settings-action.hoon`)
 — `[%update-display-name name]` / `[%toggle-private flag]`. The agent rebuilds the whole

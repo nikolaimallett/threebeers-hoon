@@ -240,6 +240,8 @@
 ++  settings-update-display-name
   |=  [prof=profile name=@t]
   ^-  profile
+  ?:  !(valid-name name)
+    ~|  "display name is empty"  !!
   [ship.prof display-name=(some name) private.prof created-at.prof]
 ::
 ++  settings-toggle-private
