@@ -125,6 +125,9 @@
         ::  settings actions (flows.md): the rules set the display name and
         ::  rebuild the profile (lib/catalog); the poke layer just stores it.
         ::  The poke is the self-view, so the ship is fixed (our.bowl).
+        ::  the inner ?- must list every head of the union (mint-lost), even
+        ::  though the outer switch already fixed it to %update-display-name;
+        ::  the toggle branch is unreachable and crashes if ever reached.
         =/  act  !<(settings-action vase)
         ?-  -.act
             %update-display-name
@@ -282,7 +285,9 @@
     ?~  (~(has by checkins.state) cid)
       [~ ~]
     =/  row  (~(got by checkins.state) cid)
-    ?~  deleted.row
+    ::  deleted is a loobean, so invert with ?., not ?~ (a null test on an
+    ::  atom of known aura is a mint-vain shape, wut.md).
+    ?.  deleted.row
       [~ ~]
     ``[%noun !>(`read-surface`[%checkin-detail row=row])]
   ==
