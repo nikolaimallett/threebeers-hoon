@@ -144,6 +144,29 @@ Ship-verified on the spike pier — build on this, do not re-derive:
   (`noun`, `txt`, `json`, `mime`, `bill`, `kelvin`, `hoon`). `app/threebeers.hoon`
   depends on `dbug` + `default-agent` via `/+`; do not hand-edit these — re-copy
   from `%base` when upgrading.
+- **`lib/views.hoon`** (pure read-side queries) builds clean with 14 arms, and
+  `tests/lib/views.hoon` passes all 19 tests (`ok=%.y`). Ship-verified shapes:
+  - **Standalone `i.rows` / `q.i.rows` limb access fails** (`-find` / `find-fork`)
+    even on an explicitly-typed `=/  rows=(list checkin)`. Limb access only
+    resolves *inside* a `|-` trap loop (`$(rows t.rows)` over `i.rows`) — that is
+    how `live-checkins`/`tag-checkins` build. In tests, compare whole lists
+    (`~[a b]`, `lent`, full-list `expect-eq`) instead of poking `i.rows`.
+  - **A list literal is `~[a b c]`, not `[a b c]`.** `[a b]` is a 2-cell `[p q]`;
+    `expect-eq` against a `(list X)` needs the `~[...]` form or it nest-fails.
+  - **`=(set)` construction:** `` `(set @)`~ `` is the empty set; add with
+    `~(put in ...)`. `` `(set @)`[x] `` is a nest-fail (the set mold is a trie,
+    not a list). Build a `(map @ (set @))` with `` `(map @ (set @))`~ `` +
+    `~(put by ...)` — `malt` cannot infer a pair type from an empty list.
+  - **`=+` / `=/` bindings need `name=value`** (or `name=(...)`); a space between
+    name and value (`=+  rows  (...)`) is a syntax error.
+  - **Field access on a formula result must be bound first:** `=/  rip  (yell at)`
+    then `d.rip`; the inline `d.(yell at)` sugar is a syntax error.
+  - **`@da` literals** use `~YYYY.M.D..H.M.S..milli` (e.g. `~2023.1.1..12.0.0..0000`);
+    a malformed segment is a syntax error, not a type error.
+  - **`day-num`** = `d.(yell at)` via a bound `yell` result: a `$tarp`'s `d` field
+    is the absolute day number, so same-day check-ins share a day-num. This sidesteps
+    the `date` mold's nested field access (`y.a.d` / `y.yr`), which is `-find` on this
+    compiler even though `year d` compiles (probed).
 
 ## Project layout
 

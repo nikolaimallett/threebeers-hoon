@@ -260,7 +260,9 @@ Notes carried from the original:
   The merge tool refuses to merge into a row that is itself merged.
 - **Tags attach to check-ins** (the moment a drink was logged, not the catalog row), per
   the original's 0.6.0 move. Producers are not tagged. The catalog is shared, so tags are
-  global, not per-ship.
+  global, not per-ship. A tag id is derived from the tag name with `+shax`, so the same
+  name yields the same id on every ship — the cross-ship convergence key for tags and the
+  idempotent-import dedupe key.
 - **Deleted accounts keep their check-ins, anonymized:** a check-in from a ship that has
   left renders under a "deleted user" placeholder with no profile link.
 
@@ -289,6 +291,54 @@ split, mapped onto Eyre:
   mirroring the original's JSON API.
 - **Federation API** — remote pokes/subscriptions/scry for replication (§4). These are
   agent-to-agent marks, distinct from the browser-facing ones.
+
+### Read surfaces (M1, served as scry paths returning `read-surface`)
+
+The read surfaces are scry paths in `+on-peek` returning a `read-surface` union
+(`app/threebeers.hoon`), pure query logic in `lib/views.hoon`. M1 is self-only (the
+timeline shows the poking ship's own check-ins); M3 widens to followed ships and drops
+private ships from other viewers' surfaces. Tombstoned check-ins are hidden from every
+surface.
+
+- **Timeline** — `/x/timeline` → `[%timeline rows]`: the ship's own live check-ins,
+  newest-first. M3 widens to followed ships.
+- **Profile** — `/x/profile/{ship}` → `[%profile ship rows count unique grid]`: the
+  given ship's check-ins (newest-first), check-in count, unique-drink count, and a
+  server-rendered activity grid (`day`-cells with per-day `count`). A missing ship 404s.
+- **Search** — `/x/search/{q}` → `[%search q result]`: prefix query over drinks +
+  producers by `name-norm` ("mill" finds "Miller Lite"). The query string rides in the
+  path after `%search`; an empty path returns `[%search '' ~ ~]`. Ranking is by the
+  agent's own ordering (implementation detail, flagged in `flows.md`).
+- **Drink detail** — `/x/drink/{id}` → `[%drink-detail drink stats rows]`: the drink,
+  its stats line (check-in count + average rating), and its check-ins (newest-first).
+  A missing drink 404s.
+- **Producer detail** — `/x/producer/{id}` → `[%producer-detail producer drinks]`: the
+  producer and its drinks. A missing producer 404s.
+- **Check-in detail** — `/x/checkin/{id}` → `[%checkin-detail row]`: the row. A
+  tombstoned row 404s.
+- **Tag index** — `/x/tag/{tag-id}` → `[%tag-index tag-id rows]`: check-ins carrying
+  the tag. A name matching no tag narrows to nothing.
+
+### Write rules (M1, enforced in `lib/catalog`)
+
+- **Check-in create** — a poke carries `checkin-action` (`sur/checkin-action.hoon`):
+  `[%create-checkin id drink-id rating note venue tags]` or `[%delete-checkin id]`, with
+  client-generated ids. Rules: the drink must exist; `rating` is 0–10 (the doubled
+  half-step; 0 is the floor, `~` is none); `tags` are raw names capped at 20 tags of at
+  most 128 chars each, resolved to ids with a new tag created for an unknown name
+  (deduped case-insensitively). A check-in id that already exists is refused.
+- **Check-in delete** — owner-only tombstone: `tombstone-checkin` flips `deleted` and
+  refuses unless the row belongs to the poking ship. Rows are never hard-deleted or
+  edited (design.md §5).
+- **Tag id** — `(shax name)`: the same name yields the same id on every ship, so tag
+  resolution is idempotent across ships and imports.
+- **Settings** — a poke carries `settings-action` (`sur/settings-action.hoon`):
+  `[%update-display-name name]` or `[%toggle-private flag]`. The ship's `@p` is fixed;
+  only the display name is editable. Rules rebuild the whole profile cell (all four
+  fields: `ship`, `display-name`, `private`, `created-at`) — `display-name` is `(unit
+  @t)`, so the typed name is `+some`'d; the private flag flips with loobean not (`?!`).
+  The poke is the self-view; the toggle lands in M3 as the enforcement point for other
+  ships' surfaces.
 
 ### Sync rules (carried from the original)
 
@@ -354,12 +404,20 @@ against a zod ship: it confirmed the desk mechanics (`|new-desk` + `|mount` + rs
 `|commit` — the README's `|commit %mydesk` was wrong), ship boot + dojo drive through a pty
 wrapper, the scry auth wall, and the Eyre web-login mechanism (`POST /~/login` with
 `password=<code>` → `204` + `urbauth` cookie). The Sail page serving is now confirmed
-end-to-end (item 2).
+end-to-end (item 2), and the HTML form-POST path is confirmed end-to-end (item 1).
 
-1. **HTML form POSTs over Eyre — still open.** The local docs document writes as channel
-   pokes (JSON), not HTML form POSTs. Whether a browser can POST a form to an agent and get
-   HTML back is unverified; the spike hit the Eyre login wall (item 3) before resolving it.
-   This decides the original's "works with JS disabled" write property and the CSRF story.
+1. **HTML form POSTs over Eyre — settled empirically: yes, works.** A browser can POST a
+   plain HTML form to a Gall agent over Eyre and get HTML back. The spike confirmed the full
+   loop on a zod ship: the agent binds a path with an Eyre `%connect` task (literal binding
+   `` `/'foo' ``), Eyre delivers the request to the agent's `+on-poke` arm as a
+   `%handle-http-request` mark whose vase is `[eyre-id=@ta inbound-request]`, and the agent
+   replies with `%http-response-header` / `%http-response-data` `%give` facts plus a `%kick`.
+   The request body arrives as an `octs` (byte-length + data), not a cord, so the agent hex-
+   encodes it with `crip`/`scow` and echoes it back; a `hello` body and a real form body
+   (`name=Test+Producer&kind=brewery`) both round-tripped byte-intact with `200` +
+   `text/html`. The no-JS write property holds; the CSRF story is settled by the Eyre login
+   wall (item 3) gating the bind. One deviation from `data-types.md`: the wire `$method`
+   union carries nine terms (`%'PATCH'` included), not the eight the doc lists.
 2. **Sail page serving — settled empirically: `%txt` mark, not `%hymn`.** Sail renders
    `$manx`, and the agent converts it to a `%txt` tape via `en-xml:html` (the `%hymn`→`%html`
    conversion path is not available in the desk). The rendering decision (Sail over scry) is
