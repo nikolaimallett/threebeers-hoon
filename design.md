@@ -134,14 +134,18 @@ Every ship holds the full catalog and the social graph. The replication model:
     request/response reply to a `%fact`, so the receiving ship must apply the fact and
     keep its own copy.
   - **Bootstrap — poke-and-push.** A new ship bootstraps by poking a seed ship (a
-    `%poke` carrying the requester's own ship as a bare `@p` under `%noun`); the seed's
-    `+on-poke` answers by gifting its whole catalog page — one `%catalog-fact` per row —
-    as `%fact` gifts on the replication subscription path, which the requester (already
-    `%watch`ed on that path) applies through its existing `+on-agent` leg. No remote-scry,
-    no `%tune` roar, no `pki:jael`: Gall routes `%fact` gifts to existing subscribers of
-    the named path, and a poke recipient cannot reply to the poke sender, so the page rides
-    the subscription the requester opens *before* it pokes. The single-fact leg rides a
-    custom `%catalog-fact` mark (`mar/catalog-fact`), decoded on the subscriber with
+    `%poke` carrying the requester's own ship as the vase under its own `%rep-bootstrap`
+    mark, `mar/rep-bootstrap` — a bare `@p` under `%noun` would be caught by the seed's
+    `%noun` branch first and rejected); the seed's `+on-poke` answers by gifting its whole
+    catalog page — one `%catalog-fact` per row — as `%fact` gifts on the replication
+    subscription path, which the requester (already `%watch`ed on that path) applies through
+    its existing `+on-agent` leg. No remote-scry, no `%tune` roar, no `pki:jael`: Gall
+    routes `%fact` gifts to existing subscribers of the named path, and a poke recipient
+    cannot reply to the poke sender, so the page rides the subscription the requester opens
+    *before* it pokes. The `%rep-bootstrap` branch requires a `/rep-catalog` subscription
+    from the poking ship (scanned from `sup.bowl`) — without one the facts would be gifted
+    into the void — and rejects the poke instead. The single-fact leg rides a custom
+    `%catalog-fact` mark (`mar/catalog-fact`), decoded on the subscriber with
     `!< catalog-fact q.cage.sign` (zapgal) — a custom mark keeps the vase intact across
     the wire, so no cue-and-cast is needed (the canonical `app-school/8-subscriptions.md`
     pattern). The phase advances to `%replicating` on the first `%fact` received on

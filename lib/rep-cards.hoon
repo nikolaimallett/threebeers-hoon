@@ -60,13 +60,16 @@
 ::  wire carries the requester's ship stringified (scot %p): a path/wire
 ::  segment is a @ta, not a @p.
 ::
-::  The poke is plain %noun (the ship is a bare @p vase) - no custom mark
-::  needed, so the desk gains no new mar file.
+::  The poke carries its own %rep-bootstrap mark (mar/rep-bootstrap): the
+::  requester's ship is the vase. The mark is required, not optional - the
+::  agent's %noun branch catches the poke first and rejects a bare ship, so
+::  without a mark of its own the branch is never reached (the peer would
+::  answer "Bad argument." and no page would ride the subscription).
 ::
 ++  rep-bootstrap
   |=  [peer=@p our-ship=@p]
   ^-  card
-  [%pass /rep-bootstrap/(scot %p peer) %agent [peer %threebeers] %poke [%noun !>(our-ship)]]
+  [%pass /rep-bootstrap/(scot %p peer) %agent [peer %threebeers] %poke [%rep-bootstrap !>(our-ship)]]
 ::
 ::  +rep-bootstrap-serve: the seed's answer to a %rep-bootstrap poke - gift
 ::  the whole page as %catalog-fact facts on the replication subscription

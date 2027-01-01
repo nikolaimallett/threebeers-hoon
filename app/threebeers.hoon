@@ -92,6 +92,11 @@
   ^-  (quip card _this)
   ?+    mark  (on-poke:def mark vase)
       %noun
+    ::  self-view only (7-sur-and-marks.md: permissions): the write actions
+    ::  and the %bind trigger are the operator's own pokes - a remote ship
+    ::  has no business writing our catalog or rebinding our Eyre paths.
+    ::  src.bowl is cryptographically validated by Ames, so this is sound.
+    ?>  =(src.bowl our.bowl)
     ::  the poke carries a write action, %bind (the Eyre spike trigger), or
     ::  garbage. q.vase is an atom for %bind; a cell for a write action.
     ::  Write actions come in three shapes: the bare create-producer cell (M0,
@@ -181,6 +186,34 @@
     ::  §12.8). The page is pushed one fact per row; a row that cannot apply
     ::  yet is queued, never dropped (the never-drop rule).
     ::  the page is the whole catalog: producers, drinks, tags - one fact each.
+    ::
+    ::  the guard: src.bowl is the peer that poked us. The page rides a
+    ::  subscription, so the peer must have one on /rep-catalog before the
+    ::  page can be gifted (rep-subscribe precedes this poke in the %replicate
+    ::  leg). sup.bowl is the incoming-subscription map (bitt = map duct
+    ::  (pair ship path)): scan it for a subscription from src.bowl on
+    ::  /rep-catalog. Without one the facts would be gifted into the void -
+    ::  reject the poke instead. (Self-view is exempt: a poke from our own
+    ::  ship is the operator's, and the subscription may not exist yet.)
+    ::  the scan: murn over the bitt cells, the same idiom lib/dbug.hoon
+    ::  uses to render incoming subscriptions. The gate's sample is the
+    ::  cell shape [duct [ship path]]; it returns (some %) for a
+    ::  /rep-catalog subscription from the poking ship, ~ otherwise.
+    ::  A non-empty result list means a match.
+    =/  peer=@p  src.bowl
+    =/  matched=(list ?)
+      %+  murn
+        ~(tap by sup.bowl)
+      |=  [=duct [=ship =path]]
+      ^-  (unit ?)
+      ?.  =(peer ship)
+        ~
+      ?.  =(/rep-catalog path)
+        ~
+      (some %.y)
+    ?>  ?|  =(peer our.bowl)
+            ?~(matched %.n %.y)
+        ==
     =/  page  (catalog-page producers.state drinks.state tags.state)
     ^-  (quip card _this)
     :_  this
@@ -192,9 +225,14 @@
     ::  for each peer. The phase moves to %replicating once the first page
     ::  lands (the first %fact on /rep-catalog). Peers are operator config
     ::  (design.md §4).
+    ::  self-view only (7-sur-and-marks.md: permissions): peers are the
+    ::  operator's configuration, not a remote request - a foreign ship has
+    ::  no business repointing our replication legs. src.bowl is validated
+    ::  by Ames, so this is sound.
     ::  Order matters: a %fact rides an existing subscription, so the peer is
     ::  subscribed (rep-subscribe) BEFORE it is poked for the page
     ::  (rep-bootstrap) - the poke alone carries no page.
+    ?>  =(src.bowl our.bowl)
     =/  peers  !<  (set @p)  vase
     ::  ~(tap in ...) turns the peer set into a list to map over. Each peer
     ::  gets a subscribe card and a bootstrap-poke card; the poke carries our
