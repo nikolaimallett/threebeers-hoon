@@ -148,8 +148,9 @@ Every ship holds the full catalog and the social graph. The replication model:
     `%catalog-fact` mark (`mar/catalog-fact`), decoded on the subscriber with
     `!< catalog-fact q.cage.sign` (zapgal) — a custom mark keeps the vase intact across
     the wire, so no cue-and-cast is needed (the canonical `app-school/8-subscriptions.md`
-    pattern). The phase advances to `%replicating` on the first `%fact` received on
-    `/rep-catalog`, not on a gift.
+    pattern). The phase advances to `%replicating` on the first `%fact` *applied* on
+    `/rep-catalog`, not on a gift and not on a stuck row: a stuck fact queues and keeps
+    the phase where it is (the never-drop rule, §6).
   - **Delta catch-up on reconnect.** After a `%kick` (or a gap), the subscriber re-scries
     the seed's published delta page using the last-seen `updated_at` as a watermark, then
     re-subscribes. The update-log/delta-catchup pattern from `app-school-full-stack/1-types.md`

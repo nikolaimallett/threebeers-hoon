@@ -439,8 +439,11 @@
         %-  (slog leaf+"applied {<-.fac>}" ~)
         `this(state state(producers producers.retried, drinks drinks.retried, tags tags.retried, pending stuck.retried, phase %replicating))
         %stuck
+        ::  a stuck fact is not a landed bootstrap page: the phase stays where
+        ::  it is (the row queues, the reason shows, the never-drop rule). Only
+        ::  an %applied fact advances the phase to %replicating.
         %-  (slog leaf+"stuck {<-.fac>}: {<reason.res>}" ~)
-        `this(state state(pending :_(pending.state [reason=reason.res fac=fac]), phase %replicating))
+        `this(state state(pending :_(pending.state [reason=reason.res fac=fac])))
       ==
     ==
   ::
