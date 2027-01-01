@@ -134,10 +134,14 @@ Every ship holds the full catalog and the social graph. The replication model:
     request/response reply to a `%fact`, so the receiving ship must apply the fact and
     keep its own copy.
   - **Bootstrap — remote-scry + subscription replay.** A new ship bootstraps by scriing
-    a seed ship's published catalog page over Gall remote-scry (`.^((map ... ) %gx
-    /=threebeers=//catalog/noun)` style, format `[%gx /[ship]/[agent]/[rev]//[path]`),
-    then subscribes for live updates. The seed's `/mar` files must be present on the
-    bootstrap ship (mark validation happens on the receiving ship before delivery).
+    a seed ship's published catalog page over Gall remote-scry (format
+    `[%gx /[ship]/[agent]/[rev]//[path]`), then subscribes for live updates. The seed's
+    `/mar` files must be present on the bootstrap ship (mark validation happens on the
+    receiving ship before delivery). The single-fact leg rides a custom `%catalog-fact`
+    mark (`mar/catalog-fact`), decoded on the subscriber with `!< catalog-fact
+    q.cage.sign` (zapgal) — a custom mark keeps the vase intact across the wire, so no
+    cue-and-cast is needed (the canonical `app-school/8-subscriptions.md` pattern). The
+    bootstrap page is a `%grow` of a `catalog-page` (a list of facts) under `%noun`.
   - **Delta catch-up on reconnect.** After a `%kick` (or a gap), the subscriber re-scries
     the seed's published delta page using the last-seen `updated_at` as a watermark, then
     re-subscribes. The update-log/delta-catchup pattern from `app-school-full-stack/1-types.md`
@@ -430,10 +434,18 @@ end-to-end (item 2), and the HTML form-POST path is confirmed end-to-end (item 1
    API port (12321) returns `500` for `/~/login` — the public port is the correct one to use.
 4. **Federation mechanics — settled (design-only).** Push for writes (`%fact` gifts on a
    replication subscription path), pull for catch-up (remote-scry bootstrap + delta
-   resync on `%kick`), peer discovery via operator config. The wiring is recorded in §4;
+   resync on `%kick`), peer discovery via operator config. The single-fact leg rides the
+   custom `%catalog-fact` mark (`mar/catalog-fact`), decoded with `!<`; the bootstrap
+   page is a `%grow` of a `catalog-page` under `%noun`. The wiring is recorded in §4;
    the empirical multi-ship test is deferred to a later milestone.
 5. **Merge-tool audience.** With no app accounts, is the merge tool ship-owner-only, or
    open to any catalog writer (since merges propagate)? Open.
 6. **Backup mechanism.** Copying the vase / ship data — the exact supported path is open.
 7. **Password hashing.** Moot — ship identity means no passwords. Recorded so the earlier
    concern (no argon2/PBKDF2 in stdlib, only the SHA-256 family) is not revisited.
+8. **Bootstrap page apply — deferred (M2 follow-up).** The remote-scry bootstrap card
+   (`%keen`) lands, but decoding the `%tune` gift's roar cage needs the `pki:jael` face,
+   which is not vendored in this standalone desk. The minimal receive logs the gift and
+   moves the phase; applying the bootstrapped page (and the pending-queue retry) is the
+   follow-up that vendors jael. A bootstrap page that never applied is not an acquired
+   catalog — the bootstrap roadmap box stays open until this lands.
