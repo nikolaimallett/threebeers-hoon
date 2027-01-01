@@ -449,3 +449,15 @@ end-to-end (item 2), and the HTML form-POST path is confirmed end-to-end (item 1
    moves the phase; applying the bootstrapped page (and the pending-queue retry) is the
    follow-up that vendors jael. A bootstrap page that never applied is not an acquired
    catalog — the bootstrap roadmap box stays open until this lands.
+    The narrowing question is settled empirically, not by more doc reading: a ship probe
+    (`tests/probe-narrowing.hoon`) tested three strategies for reaching the nested
+    `gift:ames` → `%tune` limb — (a) head-only `?=` then a typed cast then a second `?=`,
+    (b) a full-shape `?+` with `[%ames [%tune *]]`, (c) a `?&` conjunction of the two `?=`
+    tests — and **all three fail to compile** (`-find.q.sig` / `find-fork` / `-find.q.q.q.sig`).
+    The wut.md narrowing rule (branch specialization fires only when a `?=` tests a leg of
+    the subject) does not extend to a leg-of-a-leg: the head-only `?=` narrows the sign-arvo
+    union but leaves `q.sig` as the untouchable `gift:ames` fork, and a second `?=` on it is
+    itself a `-find`. The only shape the compiler accepts is the one already in the agent's
+    `%bind-foo` branch — a head-only `?=` with **no** limb access into the gift. Decoding
+    the roar therefore needs the `gift:ames` union exposed as a nameable face, which the
+    standalone desk lacks; that is the concrete blocker vendoring jael would remove.
