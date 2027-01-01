@@ -12,8 +12,8 @@
 ::  rather than the base-desk as-octs:mimes:html. octs is [p=@ud q=@]: the
 ::  byte-length of the data and the data itself.
 ::
-/-  *catalog, *state, *eyre, *settings-action
-/+  default-agent, dbug, *catalog, *views
+/-  *catalog, *replication, *state, *eyre, *settings-action
+/+  default-agent, dbug, *catalog, *views, *replication, rep-cards
 |%
 +$  card  card:agent:gall
 ::
@@ -51,12 +51,17 @@
   [^-(@ud (met 3 a)) a]
 --
 %-  agent:dbug
-=|  state-0
+=|  state-1
 =*  state  -
 ^-  agent:gall
 |_  =bowl:gall
 +*  this  .
     def   ~(. (default-agent this %.n) bowl)
+::
+::  replication wires (M2): the agent gifts each catalog row as a %fact on
+::  the replication subscription path; a peer bootstraps by poking the seed
+::  (poke-and-push) and subscribes for live updates. Paths and wires are
+::  code, not configuration (design.md §4).
 ::
 ++  on-init
   ^-  (quip card _this)
@@ -69,10 +74,16 @@
 ++  on-load
   |=  old-state=vase
   ^-  (quip card _this)
-::  %0 is the only version; older versions migrate here as they are added
+::  the vase is the migration story: branch on the version tag. %0 is M1
+::  (single ship); %1 is M2 (catalog replication). state-0 and state-1 share
+::  the first six fields (profile, producers, drinks, checkins, tags,
+::  checkin-tags), so a %0 upgrade just re-heads to %1 and initialises the
+::  replication legs: no peers, phase %idle, empty pending queue.
   =/  old  !<(versioned-state old-state)
   ?-  -.old
     %0
+      `this(state [%1 profile=profile.old producers=producers.old drinks=drinks.old checkins=checkins.old tags=tags.old checkin-tags=checkin-tags.old peers=~ phase=%idle pending=~])
+    %1
       `this(state old)
   ==
 ::
@@ -81,6 +92,11 @@
   ^-  (quip card _this)
   ?+    mark  (on-poke:def mark vase)
       %noun
+    ::  self-view only (7-sur-and-marks.md: permissions): the write actions
+    ::  and the %bind trigger are the operator's own pokes - a remote ship
+    ::  has no business writing our catalog or rebinding our Eyre paths.
+    ::  src.bowl is cryptographically validated by Ames, so this is sound.
+    ?>  =(src.bowl our.bowl)
     ::  the poke carries a write action, %bind (the Eyre spike trigger), or
     ::  garbage. q.vase is an atom for %bind; a cell for a write action.
     ::  Write actions come in three shapes: the bare create-producer cell (M0,
@@ -95,11 +111,15 @@
               ?=(%toggle-private -.q.vase)
           ==
         ::  bare create-producer (M0 slice): the rules build the row, the
-        ::  poke layer just stores it (lib/catalog).
+        ::  poke layer just stores it (lib/catalog). The publish leg (M2)
+        ::  rep-publishes the new row as a catalog-fact so peers replicate.
         =/  act  !<(create-producer vase)
         =/  new-producer  (put-producer producers.state act our.bowl now.bowl)
         =/  updated-producers  (~(put by producers.state) id.act new-producer)
-        `this(state state(producers updated-producers))
+        =/  fac  `catalog-fact`[%producer new-producer]
+        ^-  (quip card _this)
+        :_  this(state state(producers updated-producers))
+        (rep-publish:rep-cards fac)
       ::  head-tagged action (M1): branch on the operation
       ?+    -.q.vase  (on-poke:def mark vase)
           %create-checkin
@@ -112,7 +132,12 @@
         =/  row  row.resolved
         =/  updated-checkins  (~(put by checkins.state) id.row row)
         =/  updated-checkin-tags  (~(put by checkin-tags.state) id.row tag-ids)
-        `this(state state(checkins updated-checkins, checkin-tags updated-checkin-tags, tags tag-map))
+        ::  the publish leg (M2): rep-publish the tags this checkin newly
+        ::  created (ids in the resolved map that were not in the old one).
+        =/  tag-cards  (rep-publish-tags:rep-cards tags.state tag-map tag-ids)
+        ^-  (quip card _this)
+        :_  this(state state(checkins updated-checkins, checkin-tags updated-checkin-tags, tags tag-map))
+        tag-cards
       ::
           %delete-checkin
         ::  the rule tombstones the row and refuses a non-owner (lib/catalog).
@@ -151,6 +176,73 @@
     %-  (slog leaf+"Attempting to bind /foo." ~)
     :_  this
     [%pass /bind-foo %arvo %e %connect `/'foo' %threebeers]~
+  ::
+      %rep-bootstrap
+    ::  a peer poked us for the catalog page (poke-and-push bootstrap, M2).
+    ::  q.vase is our ship (@p): the peer that asked. Gift the whole page as
+    ::  %catalog-fact facts on the replication subscription path, so the peer
+    ::  (already subscribed via rep-subscribe before this poke) applies them.
+    ::  No roar, no jael - the %tune remote-scry bootstrap is gone (design.md
+    ::  §12.8). The page is pushed one fact per row; a row that cannot apply
+    ::  yet is queued, never dropped (the never-drop rule).
+    ::  the page is the whole catalog: producers, drinks, tags - one fact each.
+    ::
+    ::  the guard: src.bowl is the peer that poked us. The page rides a
+    ::  subscription, so the peer must have one on /rep-catalog before the
+    ::  page can be gifted (rep-subscribe precedes this poke in the %replicate
+    ::  leg). sup.bowl is the incoming-subscription map (bitt = map duct
+    ::  (pair ship path)): scan it for a subscription from src.bowl on
+    ::  /rep-catalog. Without one the facts would be gifted into the void -
+    ::  reject the poke instead. (Self-view is exempt: a poke from our own
+    ::  ship is the operator's, and the subscription may not exist yet.)
+    ::  the scan: murn over the bitt cells, the same idiom lib/dbug.hoon
+    ::  uses to render incoming subscriptions. The gate's sample is the
+    ::  cell shape [duct [ship path]]; it returns (some %) for a
+    ::  /rep-catalog subscription from the poking ship, ~ otherwise.
+    ::  A non-empty result list means a match.
+    =/  peer=@p  src.bowl
+    =/  matched=(list ?)
+      %+  murn
+        ~(tap by sup.bowl)
+      |=  [=duct [=ship =path]]
+      ^-  (unit ?)
+      ?.  =(peer ship)
+        ~
+      ?.  =(/rep-catalog path)
+        ~
+      (some %.y)
+    ?>  ?|  =(peer our.bowl)
+            ?~(matched %.n %.y)
+        ==
+    =/  page  (catalog-page producers.state drinks.state tags.state)
+    ^-  (quip card _this)
+    :_  this
+    (rep-bootstrap-serve:rep-cards page)
+  ::
+      %replicate
+    ::  configure peers (M2): q.vase is a (set @p) of peer ships. Store them,
+    ::  set the phase to %bootstrap, and emit the subscribe + bootstrap cards
+    ::  for each peer. The phase moves to %replicating once the first page
+    ::  lands (the first %fact on /rep-catalog). Peers are operator config
+    ::  (design.md §4).
+    ::  self-view only (7-sur-and-marks.md: permissions): peers are the
+    ::  operator's configuration, not a remote request - a foreign ship has
+    ::  no business repointing our replication legs. src.bowl is validated
+    ::  by Ames, so this is sound.
+    ::  Order matters: a %fact rides an existing subscription, so the peer is
+    ::  subscribed (rep-subscribe) BEFORE it is poked for the page
+    ::  (rep-bootstrap) - the poke alone carries no page.
+    ?>  =(src.bowl our.bowl)
+    =/  peers  !<  (set @p)  vase
+    ::  ~(tap in ...) turns the peer set into a list to map over. Each peer
+    ::  gets a subscribe card and a bootstrap-poke card; the poke carries our
+    ::  own ship so the peer knows who to gift the page to. The gate binds
+    ::  peer and calls rep-bootstrap with it and our.bowl.
+    =/  sub-cards  (turn ~(tap in peers) rep-subscribe:rep-cards)
+    =/  boot-cards  (turn ~(tap in peers) |=(peer=@p (rep-bootstrap:rep-cards peer our.bowl)))
+    ^-  (quip card _this)
+    :_  this(state state(peers peers, phase %bootstrap))
+    (welp sub-cards boot-cards)
   ::
       %handle-http-request
     ::  Eyre delivered an HTTP request; echo the body back (design.md 12.1)
@@ -299,12 +391,83 @@
       [%http-response *]
     %-  (slog leaf+"Eyre subscribed to {(spud path)}." ~)
     `this
+    ::
+      [%rep-catalog *]
+    ::  the replication subscription path (M2): a peer subscribed for live
+    ::  catalog facts. Accept the subscription (the publisher just accepts; the
+    ::  facts are pushed by rep-publish's %give %fact). Without this branch the
+    ::  watch is rejected and no fact ever flows (the integration test hit
+    ::  exactly this: "unexpected subscription to %threebeers on /rep-catalog").
+    %-  (slog leaf+"replication subscribed to {(spud path)}." ~)
+    `this
   ==
 ++  on-leave  on-leave:def
-++  on-agent  on-agent:def
+::
+::  on-agent: the receive leg (M2). A %fact on the /rep-catalog path is a
+::  catalog-fact a peer published; apply it (lib/replication). The apply is
+::  idempotent, so a re-post or a duplicate delivery converges. A stuck row
+::  (dangling FK) is not dropped - it queues in pending with its reason (the
+::  never-drop rule). For the minimal receive we apply and log; the pending
+::  retry is a follow-up.
+::
+++  on-agent
+  |=  [=wire =sign:agent:gall]
+  ^-  (quip card _this)
+  ?+    -.sign  (on-agent:def [wire sign])
+      %fact
+    ::  the replication fact rides the %catalog-fact mark (mar/catalog-fact):
+    ::  a custom mark keeps the vase intact across the wire, so decode it with
+    ::  !< catalog-fact q.cage.sign (zapgal) - the canonical cross-ship idiom
+    ::  (docs/upstream/build-on-urbit/app-school/8-subscriptions). No cue, no
+    ::  backtick cast, no atom guard. A fact arriving here is a peer's row:
+    ::  apply it, and move the phase to %replicating on the first one (the
+    ::  bootstrap page has landed - poke-and-push, design.md §4).
+    ?+    p.cage.sign  (on-agent:def [wire sign])
+        %catalog-fact
+      =/  fac  !<  catalog-fact  q.cage.sign
+      =/  res  (apply-one producers.state drinks.state tags.state fac)
+      ?-  -.res
+        %applied
+        ::  the row that just applied may be the missing prerequisite of a
+        ::  queued row (a drink's producer landing after the drink was stuck),
+        ::  so retry the pending queue now: apply-facts over the queued facs
+        ::  against the updated maps, merge the results, and keep the
+        ::  still-stuck rows queued with their reasons (the never-drop rule,
+        ::  design.md §6). An empty queue makes apply-facts a no-op.
+        =/  retry-facts  (turn pending.state |=(row=pending-fact fac.row))
+        =/  retried  (apply-facts producers.res drinks.res tags.res retry-facts)
+        %-  (slog leaf+"applied {<-.fac>}" ~)
+        `this(state state(producers producers.retried, drinks drinks.retried, tags tags.retried, pending stuck.retried, phase %replicating))
+        %stuck
+        ::  a stuck fact is not a landed bootstrap page: the phase stays where
+        ::  it is (the row queues, the reason shows, the never-drop rule). Only
+        ::  an %applied fact advances the phase to %replicating.
+        %-  (slog leaf+"stuck {<-.fac>}: {<reason.res>}" ~)
+        `this(state state(pending :_(pending.state [reason=reason.res fac=fac])))
+      ==
+    ==
+  ::
+      %watch-ack
+    ::  a %watch-ack: p.sign is null on a positive ack (subscription
+    ::  succeeded) and non-null on a nack (a crash trace). Log the failure
+    ::  only on a nack; a positive ack just falls through (the peer's
+    ::  on-watch accepted the subscription). Resubscribe on a nack is the
+    ::  delta-catch-up rule (design.md §4); minimal receive just logs.
+    ?~  p.sign
+      %-  (slog leaf+"subscribe ok on {<wire>}" ~)
+      (on-agent:def [wire sign])
+    %-  (slog leaf+"subscribe failed on {<wire>}: {<p.sign>}" ~)
+    (on-agent:def [wire sign])
+  ==
+::
 ++  on-arvo
   |=  [=wire =sign-arvo]
   ^-  (quip card _this)
+  ::  the bootstrap wire is gone: M2 bootstrap is poke-and-push (a %poke
+  ::  carrying our ship, answered by the peer pushing its page as facts), so
+  ::  there is no %keen / %tune remote-scry leg and no arvo wire to handle.
+  ::  The old %rep-bootstrap arvo branch is removed (design.md §12.8). Only
+  ::  the %bind-foo Eyre leg remains from the desk skeleton.
   ?.  ?=([%bind-foo ~] wire)
     (on-arvo:def [wire sign-arvo])
   ?>  ?=([%eyre %bound *] sign-arvo)

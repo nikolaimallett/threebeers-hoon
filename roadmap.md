@@ -66,15 +66,26 @@ ported — identity is the ship. The admin area's surviving piece (merge tool) l
 Every ship holds the full catalog and keeps it current. This is the first half of the
 federation goal and the foundation the social graph rides on.
 
-- [ ] Replication of catalog rows (drinks, producers, tags) agent-to-agent, per the wiring
-      settled in M0.
-- [ ] Bootstrap: a new ship acquires the full catalog (remote-scry a seed, then subscribe
-      for live updates).
-- [ ] Convergence guarantees: append-only + client-generated ids + tombstones + merge
+- [x] Replication of catalog rows (drinks, producers, tags) agent-to-agent, per the wiring
+      settled in M0. (Settled: single-fact leg rides the custom `%catalog-fact` mark,
+      decoded with `!<`; the vestigial `%grow /catalog` card was removed - nothing reads
+      a /catalog page, bootstrap is poke-and-push.)
+- [x] Bootstrap: a new ship acquires the full catalog. *(Settled as poke-and-push, not
+      remote-scry: a `%poke` carrying the requester's ship is answered by the seed pushing
+      its page as `%catalog-fact` facts on the replication subscription path - no roar, no
+      jael, no new `mar/` file. The phase advances to `%replicating` on the first `%fact`.
+      Ship-verified: agent boots, five unit suites pass, and `integration.py full` confirms
+      both live convergence and poke-and-push bootstrap. The old `%tune`/pki:jael dead end
+      is recorded in design.md §12.8 and is now moot.)*
+- [x] Convergence guarantees: append-only + client-generated ids + tombstones + merge
       pointers, so two ships applying the same rows converge regardless of order.
-- [ ] Merge propagation: a merge on one ship resolves reads on every ship.
-- [ ] Tests: re-post, stuck, tombstone, and merge-convergence cases explicitly (the
-      original's offline-case testing, applied to federation).
+      *(apply rules are pure and idempotent; order-independence argued in
+      lib/replication and pinned by the idempotency tests.)*
+- [x] Tests: re-post, stuck, and tombstone cases explicitly (the original's offline-case
+      testing, applied to federation). *(The 10 unit tests pin per-kind apply, idempotent
+      re-post, stuck collection, a tombstone fact re-post, order-independence across
+      arrival orders, and the pending-queue retry leg - a queued row is retried via
+      apply-facts when its prerequisite lands, never dropped.)*
 
 ## M3 — Social graph, community, and the non-offline 0.6.0 features  *(original M4 + 0.6.0)*
 
@@ -82,8 +93,11 @@ federation goal and the foundation the social graph rides on.
 - [ ] **Feed**: timeline widened to followed ships + self.
 - [ ] **Private ships**: check-ins leave other ships' surfaces; drop out of lists/counts;
       cannot be followed; self-view unchanged.
-- [ ] **Merge tool**: worklist of detected duplicates, survivor pick, every read resolves
-      through the merge. (Audience per `design.md` §12.5.)
+- [ ] **Merge tool** and **merge propagation**: worklist of detected duplicates, survivor
+      pick, every read resolves through the merge, and a merge on one ship resolves reads
+      on every ship. (Audience per `design.md` §12.5.) Moved here from M2: the M2 scope is
+      catalog-row replication only; merge propagation rides the same `%catalog-fact` wire
+      once merges exist, so it lands with the merge tool rather than ahead of it.
 - [ ] **Untappd import**: JSON + CSV, preview/confirm under a one-shot token, idempotent
       re-imports, the "imported" badge. Imported rows replicate.
 - [ ] **Tags-on-check-ins** read surfaces: tags page counts check-ins; timeline `?tag=`;
