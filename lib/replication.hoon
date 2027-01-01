@@ -55,9 +55,10 @@
 ::
 ::  apply-drink: store one drink fact. A drink needs its producer: a
 ::  dangling producer-id is %stuck, not a dropped row - it queues and retries
-::  when the producer arrives. The FK check runs before the idempotency check
-::  so a row that is present-but-dangling is still reported stuck, not
-::  silently accepted.
+::  when the producer arrives. The idempotency insert is computed first (a
+::  re-post leaves the maps unchanged), then the FK check gates acceptance: a
+::  row that is present-but-dangling is still reported stuck, not silently
+::  accepted - the %stuck branch discards new-drinks entirely.
 ::
 ++  apply-drink
   |=  [producers=(map @ producer) drinks=(map @ drink) tags=(map @ tag) fac=catalog-fact drk=drink]
