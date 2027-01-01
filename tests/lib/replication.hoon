@@ -165,4 +165,24 @@
   %+  expect-eq
     !>  [producers=producers.a-pass2 drinks=drinks.a-pass2 tags=tags.a-pass2]
     !>  [producers=producers.b-first drinks=drinks.b-first tags=tags.b-first]
+::  the retry leg (the agent wires this in on-agent): a drink fact arrives
+::  while its producer is missing, so it is stuck and queued; then the producer
+::  arrives. A retry over the queued facs applies the drink (its FK is now
+::  present) and the queue drains. This pins the apply-facts retry the agent's
+::  on-agent %applied leg runs - a queued row is retried, never dropped.
+++  test-retry-drains-queue
+  ::  pass 1: the drink is stuck (no producer yet), collected into stuck.
+  =+  stuck-pass=(apply-facts prod-map drink-map tag-map ~[drink-fac])
+  ::  the producer now arrives: seed it into the producers map, then retry the
+  ::  queued facs against the updated maps (the drink's FK is now present).
+  =+  with-producer=(~(put by producers.stuck-pass) '1' seeded-producer)
+  =+  retry-facts=(turn stuck.stuck-pass |=(row=pending-fact fac.row))
+  =+  retried=(apply-facts with-producer drinks.stuck-pass tags.stuck-pass retry-facts)
+  ::  the queue drained: no stuck rows remain.
+  =+  drained=(lent stuck.retried)
+  ::  and the drink landed in the map: one row, the seeded drink.
+  =+  drink-count=(lent ~(tap by drinks.retried))
+  %+  expect-eq
+    !>  [0 1]
+    !>  [drained drink-count]
 --

@@ -82,9 +82,10 @@ federation goal and the foundation the social graph rides on.
       *(apply rules are pure and idempotent; order-independence argued in
       lib/replication and pinned by the idempotency tests.)*
 - [x] Tests: re-post, stuck, and tombstone cases explicitly (the original's offline-case
-      testing, applied to federation). *(The 9 unit tests pin per-kind apply, idempotent
-      re-post, stuck collection, a tombstone fact re-post, and order-independence across
-      arrival orders - the fold converges to the same maps either way.)*
+      testing, applied to federation). *(The 10 unit tests pin per-kind apply, idempotent
+      re-post, stuck collection, a tombstone fact re-post, order-independence across
+      arrival orders, and the pending-queue retry leg - a queued row is retried via
+      apply-facts when its prerequisite lands, never dropped.)*
 
 ## M3 — Social graph, community, and the non-offline 0.6.0 features  *(original M4 + 0.6.0)*
 

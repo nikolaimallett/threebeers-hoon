@@ -428,8 +428,16 @@
       =/  res  (apply-one producers.state drinks.state tags.state fac)
       ?-  -.res
         %applied
+        ::  the row that just applied may be the missing prerequisite of a
+        ::  queued row (a drink's producer landing after the drink was stuck),
+        ::  so retry the pending queue now: apply-facts over the queued facs
+        ::  against the updated maps, merge the results, and keep the
+        ::  still-stuck rows queued with their reasons (the never-drop rule,
+        ::  design.md §6). An empty queue makes apply-facts a no-op.
+        =/  retry-facts  (turn pending.state |=(row=pending-fact fac.row))
+        =/  retried  (apply-facts producers.res drinks.res tags.res retry-facts)
         %-  (slog leaf+"applied {<-.fac>}" ~)
-        `this(state state(producers producers.res, drinks drinks.res, tags tags.res, phase %replicating))
+        `this(state state(producers producers.retried, drinks drinks.retried, tags tags.retried, pending stuck.retried, phase %replicating))
         %stuck
         %-  (slog leaf+"stuck {<-.fac>}: {<reason.res>}" ~)
         `this(state state(pending :_(pending.state [reason=reason.res fac=fac]), phase %replicating))

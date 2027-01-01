@@ -356,6 +356,10 @@ surface.
 
 - The client outbox (when offline lands) flushes oldest-first; a rejected item is resolved
   drink-exists → re-post-the-drink-first → mark `stuck`, never dropped.
+- A stuck catalog row stays queued in the agent's pending queue with its reason, and is
+  retried via `apply-facts` whenever a fact that could be its missing prerequisite lands
+  (the never-drop rule): an applied fact re-folds the whole queue against the updated maps,
+  applied rows leave the queue, still-stuck rows stay queued. Nothing is silently dropped.
 - The server never mutates client-generated ids.
 - Re-posting an id you own is an accepted no-op (idempotent); an id owned by someone else
   is refused.
