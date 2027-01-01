@@ -190,7 +190,14 @@ def main():
             # give delivery time, then check bus's state
             time.sleep(3); bus.drain(2)
             bus.send(':threebeers +dbug')
-            conv = 'Miller' in bus.text()
+            bus.drain(2)
+            # strong assertion: bus's state shows the applied producer row and
+            # the replication phase advanced. A substring hit is not enough -
+            # the row must be in the producers map and the phase must be
+            # %replicating (the fact was applied, not merely logged).
+            bus_state = bus.text()
+            conv = ('Miller Lite' in bus_state
+                    and 'phase=%replicating' in bus_state)
             print(f'[int] CONVERGENCE (fact applied on bus): {"PASS" if conv else "FAIL"}')
 
             # --- bootstrap: bus acquires zod's page via a poke ---
@@ -204,7 +211,14 @@ def main():
             bus.drain(4)
             time.sleep(3); bus.drain(2)
             bus.send(':threebeers +dbug')
-            boot = ('Miller' in bus.text() and 'Bus Pale' in bus.text())
+            bus.drain(2)
+            # strong assertion: bus holds BOTH rows (its own + zod's page) and
+            # the phase is %replicating. The bootstrap page landed as applied
+            # facts, not merely a gift.
+            bus_state = bus.text()
+            boot = ('Miller Lite' in bus_state
+                    and 'Bus Pale Ale' in bus_state
+                    and 'phase=%replicating' in bus_state)
             print(f'[int] BOOTSTRAP (page acquired on bus): {"PASS" if boot else "FAIL"}')
 
         if keep:
