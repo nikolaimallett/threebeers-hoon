@@ -14,8 +14,9 @@
 ::  The mark on the wire for a single fact is %catalog-fact (mar/catalog-fact):
 ::  a custom mark keeps the vase intact across the wire, so the subscriber
 ::  decodes it with !< catalog-fact q.cage.sign - no cue-and-cast. The
-::  bootstrap page is a %grow of a catalog-page (a list of facts) under %noun,
-::  which a new ship remote-scries before it subscribes for live updates.
+::  bootstrap page is pushed poke-and-push (a %poke answered by the seed
+::  gifting one %catalog-fact per row on the replication subscription path);
+::  nothing remote-scries a page (design.md §12.8).
 ::  (docs/upstream/build-on-urbit/app-school/8-subscriptions.md).
 ::
 ::  apply-result / apply-facts-result / pending-fact are the shapes the pure
@@ -35,8 +36,8 @@
       [%tag tag]
   ==
 ::
-::  catalog-page: the full catalog as a list of facts (the bootstrap
-::  snapshot a new ship scries from a seed).
+::  catalog-page: the full catalog as a list of facts (the bootstrap page a
+::  seed pushes to a new ship, poke-and-push - design.md §4).
 ::
 +$  catalog-page
   (list catalog-fact)

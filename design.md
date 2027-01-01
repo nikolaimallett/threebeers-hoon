@@ -440,7 +440,8 @@ end-to-end (item 2), and the HTML form-POST path is confirmed end-to-end (item 1
    replication subscription path), pull for catch-up (remote-scry bootstrap + delta
    resync on `%kick`), peer discovery via operator config. The single-fact leg rides the
    custom `%catalog-fact` mark (`mar/catalog-fact`), decoded with `!<`; the bootstrap
-   page is a `%grow` of a `catalog-page` under `%noun`. The wiring is recorded in §4;
+   page is pushed poke-and-push (a `%poke` answered by the seed gifting one
+   `%catalog-fact` per row), not remote-scried (§12.8). The wiring is recorded in §4;
    the empirical multi-ship test is deferred to a later milestone.
 5. **Merge-tool audience.** With no app accounts, is the merge tool ship-owner-only, or
    open to any catalog writer (since merges propagate)? Open.

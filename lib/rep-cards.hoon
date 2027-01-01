@@ -1,10 +1,10 @@
 ::  /lib/rep-cards.hoon - the replication card builders (M2).
 ::
 ::  The cards that wire catalog replication onto the Gall agent: publishing a
-::  catalog fact (a %grow onto /catalog plus a %give %fact on the replication
-::  subscription path), bootstrapping a peer (poke-and-push: a %poke carrying
-::  our ship, answered by the peer pushing its page as facts), subscribing to
-::  a peer for live updates, and publishing the tags a check-in newly created.
+::  catalog fact (a %give %fact on the replication subscription path),
+::  bootstrapping a peer (poke-and-push: a %poke carrying our ship, answered
+::  by the peer pushing its page as facts), subscribing to a peer for live
+::  updates, and publishing the tags a check-in newly created.
 ::
 ::  These live in a library, not the agent core, so they do not count toward
 ::  the agent:gall arm count - the agent core must have exactly the ten
@@ -26,22 +26,22 @@
 |%
 +$  card  card:agent:gall
 ::
-::  +rep-publish: the cards to publish one fact - %grow it onto /catalog (the
-::  Gall-managed remote-scry namespace) and %give %fact it on the replication
-::  subscription path so %watched peers apply it.
+::  +rep-publish: the card to publish one fact - %give %fact it on the
+::  replication subscription path so %watched peers apply it.
 ::
 ::  The %give %fact carries the bare fact under the %catalog-fact mark
 ::  (mar/catalog-fact): a custom mark keeps the vase intact across the wire,
 ::  so the subscriber decodes it with !< catalog-fact q.cage.sign - no
-::  cue-and-cast. (docs/upstream/.../8-subscriptions.md). The %grow is a
-::  ship-level data publish - it is not the bootstrap page (the bootstrap is
-::  poke-and-push; see +rep-bootstrap).
+::  cue-and-cast. (docs/upstream/.../8-subscriptions.md). There is no %grow
+::  card: the remote-scry bootstrap was abandoned (design.md §12.8) in favor
+::  of poke-and-push (+rep-bootstrap), so nothing reads a /catalog page and
+::  the grow was vestigial weight - a per-fact one-element list that never
+::  evolved into a page.
 ::
 ++  rep-publish
   |=  fac=catalog-fact
   ^-  (list card)
   :~
-    [%pass /rep-publish %grow /catalog [%noun !>(`catalog-page`~[fac])]]
     [%give %fact [/rep-catalog]~ %catalog-fact !>(fac)]
   ==
 ::

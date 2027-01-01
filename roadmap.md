@@ -68,7 +68,8 @@ federation goal and the foundation the social graph rides on.
 
 - [x] Replication of catalog rows (drinks, producers, tags) agent-to-agent, per the wiring
       settled in M0. (Settled: single-fact leg rides the custom `%catalog-fact` mark,
-      decoded with `!<`; the `%grow /catalog` page stays `%noun`.)
+      decoded with `!<`; the vestigial `%grow /catalog` card was removed - nothing reads
+      a /catalog page, bootstrap is poke-and-push.)
 - [x] Bootstrap: a new ship acquires the full catalog. *(Settled as poke-and-push, not
       remote-scry: a `%poke` carrying the requester's ship is answered by the seed pushing
       its page as `%catalog-fact` facts on the replication subscription path - no roar, no

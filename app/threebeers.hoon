@@ -58,10 +58,10 @@
 +*  this  .
     def   ~(. (default-agent this %.n) bowl)
 ::
-::  replication wires (M2): the agent publishes each catalog row as a %grow
-::  fact on /catalog and gifts it on the replication subscription path; a peer
-::  remote-scries the seed's /catalog page to bootstrap, then subscribes for
-::  live updates. Paths and wires are code, not configuration (design.md §4).
+::  replication wires (M2): the agent gifts each catalog row as a %fact on
+::  the replication subscription path; a peer bootstraps by poking the seed
+::  (poke-and-push) and subscribes for live updates. Paths and wires are
+::  code, not configuration (design.md §4).
 ::
 ++  on-init
   ^-  (quip card _this)
