@@ -17,6 +17,7 @@ urb/
 .zod/
 pier/
 spike/
+urbit
 
 # archives
 *.tar
