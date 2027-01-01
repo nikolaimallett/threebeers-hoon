@@ -132,4 +132,27 @@
       %stuck
     $(facts t.facts, stuck :_(stuck [reason=reason.res fac=i.facts]))
   ==
+::
+::  catalog-page: the whole catalog as a list of facts - the bootstrap page a
+::  seed gifts to a new ship (poke-and-push bootstrap, design.md §4). Fold
+::  the three maps (producers, drinks, tags) into one list, each row as a
+::  catalog-fact. Producers first (they are the FK target of drinks), then
+::  drinks, then tags - the order lets the receiving ship apply the page in
+::  one pass with no dangling FK (a drink's producer is already present).
+::
+++  catalog-page
+  |=  [producers=(map @ producer) drinks=(map @ drink) tags=(map @ tag)]
+  ::  cast to the explicit list type, not the bare name: the arm name
+  ::  catalog-page shadows the +$ mold of the same name (both face-stripped),
+  ::  so ^-  catalog-page would resolve to the arm. (list catalog-fact) is the
+  ::  mold's own definition and does not collide.
+  ^-  (list catalog-fact)
+  =/  page  `(list catalog-fact)`~
+  ::  producers first: the FK target of drinks, so a drink applied after its
+  ::  producer is never dangling.
+  =/  page  (weld page (turn ~(val by producers) |=(prod=producer `catalog-fact`[%producer prod])))
+  ::  then drinks: their producers are already in the page above.
+  =/  page  (weld page (turn ~(val by drinks) |=(drk=drink `catalog-fact`[%drink drk])))
+  ::  then tags: global, no FK.
+  (weld page (turn ~(val by tags) |=(tg=tag `catalog-fact`[%tag tg])))
 --

@@ -69,11 +69,13 @@ federation goal and the foundation the social graph rides on.
 - [x] Replication of catalog rows (drinks, producers, tags) agent-to-agent, per the wiring
       settled in M0. (Settled: single-fact leg rides the custom `%catalog-fact` mark,
       decoded with `!<`; the `%grow /catalog` page stays `%noun`.)
-- [ ] Bootstrap: a new ship acquires the full catalog (remote-scry a seed, then subscribe
-      for live updates). *(Wiring lands - `&replicate` emits the remote-scry + `%watch`
-      cards - but the received page is not applied: the `%tune` roar decode needs
-      pki:jael, deferred per design.md §12.8. A bootstrap page that never applied is not
-      an acquired catalog.)*
+- [x] Bootstrap: a new ship acquires the full catalog. *(Settled as poke-and-push, not
+      remote-scry: a `%poke` carrying the requester's ship is answered by the seed pushing
+      its page as `%catalog-fact` facts on the replication subscription path - no roar, no
+      jael, no new `mar/` file. The phase advances to `%replicating` on the first `%fact`.
+      Ship-verified: agent boots, five unit suites pass, and `integration.py full` confirms
+      both live convergence and poke-and-push bootstrap. The old `%tune`/pki:jael dead end
+      is recorded in design.md §12.8 and is now moot.)*
 - [x] Convergence guarantees: append-only + client-generated ids + tombstones + merge
       pointers, so two ships applying the same rows converge regardless of order.
       *(apply rules are pure and idempotent; order-independence argued in

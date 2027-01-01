@@ -172,21 +172,39 @@
     :_  this
     [%pass /bind-foo %arvo %e %connect `/'foo' %threebeers]~
   ::
+      %rep-bootstrap
+    ::  a peer poked us for the catalog page (poke-and-push bootstrap, M2).
+    ::  q.vase is our ship (@p): the peer that asked. Gift the whole page as
+    ::  %catalog-fact facts on the replication subscription path, so the peer
+    ::  (already subscribed via rep-subscribe before this poke) applies them.
+    ::  No roar, no jael - the %tune remote-scry bootstrap is gone (design.md
+    ::  §12.8). The page is pushed one fact per row; a row that cannot apply
+    ::  yet is queued, never dropped (the never-drop rule).
+    ::  the page is the whole catalog: producers, drinks, tags - one fact each.
+    =/  page  (catalog-page producers.state drinks.state tags.state)
+    ^-  (quip card _this)
+    :_  this
+    (rep-bootstrap-serve:rep-cards page)
+  ::
       %replicate
     ::  configure peers (M2): q.vase is a (set @p) of peer ships. Store them,
-    ::  set the phase to %bootstrap, and emit the bootstrap + subscribe cards
+    ::  set the phase to %bootstrap, and emit the subscribe + bootstrap cards
     ::  for each peer. The phase moves to %replicating once the first page
-    ::  lands (on-arvo %tune). Peers are operator config (design.md §4).
+    ::  lands (the first %fact on /rep-catalog). Peers are operator config
+    ::  (design.md §4).
+    ::  Order matters: a %fact rides an existing subscription, so the peer is
+    ::  subscribed (rep-subscribe) BEFORE it is poked for the page
+    ::  (rep-bootstrap) - the poke alone carries no page.
     =/  peers  !<  (set @p)  vase
-    ::  bootstrap each peer (remote-scrY its /catalog page) and subscribe for
-    ::  live updates. The cards are emitted together; the bootstrap response
-    ::  arrives as a %tune gift (on-arvo), the live facts as %fact (on-agent).
-    ::  ~(tap in ...) turns the peer set into a list to map over.
-    =/  boot-cards  (turn ~(tap in peers) rep-bootstrap:rep-cards)
+    ::  ~(tap in ...) turns the peer set into a list to map over. Each peer
+    ::  gets a subscribe card and a bootstrap-poke card; the poke carries our
+    ::  own ship so the peer knows who to gift the page to. The gate binds
+    ::  peer and calls rep-bootstrap with it and our.bowl.
     =/  sub-cards  (turn ~(tap in peers) rep-subscribe:rep-cards)
+    =/  boot-cards  (turn ~(tap in peers) |=(peer=@p (rep-bootstrap:rep-cards peer our.bowl)))
     ^-  (quip card _this)
     :_  this(state state(peers peers, phase %bootstrap))
-    (welp boot-cards sub-cards)
+    (welp sub-cards boot-cards)
   ::
       %handle-http-request
     ::  Eyre delivered an HTTP request; echo the body back (design.md 12.1)
@@ -363,7 +381,9 @@
     ::  a custom mark keeps the vase intact across the wire, so decode it with
     ::  !< catalog-fact q.cage.sign (zapgal) - the canonical cross-ship idiom
     ::  (docs/upstream/build-on-urbit/app-school/8-subscriptions). No cue, no
-    ::  backtick cast, no atom guard.
+    ::  backtick cast, no atom guard. A fact arriving here is a peer's row:
+    ::  apply it, and move the phase to %replicating on the first one (the
+    ::  bootstrap page has landed - poke-and-push, design.md §4).
     ?+    p.cage.sign  (on-agent:def [wire sign])
         %catalog-fact
       =/  fac  !<  catalog-fact  q.cage.sign
@@ -371,10 +391,10 @@
       ?-  -.res
         %applied
         %-  (slog leaf+"applied {<-.fac>}" ~)
-        `this(state state(producers producers.res, drinks drinks.res, tags tags.res))
+        `this(state state(producers producers.res, drinks drinks.res, tags tags.res, phase %replicating))
         %stuck
         %-  (slog leaf+"stuck {<-.fac>}: {<reason.res>}" ~)
-        `this(state state(pending :_(pending.state [reason=reason.res fac=fac])))
+        `this(state state(pending :_(pending.state [reason=reason.res fac=fac]), phase %replicating))
       ==
     ==
   ::
@@ -394,26 +414,18 @@
 ++  on-arvo
   |=  [=wire =sign-arvo]
   ^-  (quip card _this)
-::  the bootstrap wire (M2): a %tune gift from Ames carries the remote-scry
-::  response. The gift is [%ames gift:ames] with gift:ames = [%tune spar
-::  roar=(unit roar)]. Decoding the roar's cage needs the pki:jael face, which
-::  is not vendored in this standalone desk, so the minimal receive logs the
-::  gift and moves the phase; applying the bootstrapped page is the follow-up
-::  that vendors jael (design.md §12).
-  ?.  ?=([%rep-bootstrap *] wire)
-    ?.  ?=([%bind-foo ~] wire)
-      (on-arvo:def [wire sign-arvo])
-    ?>  ?=([%eyre %bound *] sign-arvo)
-    ?:  accepted.sign-arvo
-      %-  (slog leaf+"/foo bound successfully!" ~)
-      `this
-    %-  (slog leaf+"Binding /foo failed!" ~)
+  ::  the bootstrap wire is gone: M2 bootstrap is poke-and-push (a %poke
+  ::  carrying our ship, answered by the peer pushing its page as facts), so
+  ::  there is no %keen / %tune remote-scry leg and no arvo wire to handle.
+  ::  The old %rep-bootstrap arvo branch is removed (design.md §12.8). Only
+  ::  the %bind-foo Eyre leg remains from the desk skeleton.
+  ?.  ?=([%bind-foo ~] wire)
+    (on-arvo:def [wire sign-arvo])
+  ?>  ?=([%eyre %bound *] sign-arvo)
+  ?:  accepted.sign-arvo
+    %-  (slog leaf+"/foo bound successfully!" ~)
     `this
-  ::
-  ::  bootstrap wire: the gift is [%ames gift:ames]. Log it and move to
-  ::  %replicating. (The roar cage decode needs pki:jael - see above.)
-  ?>  ?=([%ames *] sign-arvo)
-  %-  (slog leaf+"bootstrap {<-.sign-arvo>} on {<wire>}" ~)
-  `this(state state(phase %replicating))
+  %-  (slog leaf+"Binding /foo failed!" ~)
+  `this
 ++  on-fail  on-fail:def
 --

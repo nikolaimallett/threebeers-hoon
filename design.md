@@ -133,15 +133,19 @@ Every ship holds the full catalog and the social graph. The replication model:
     peers) receive them via `+on-agent`. This is the one-way push leg — Gall has no
     request/response reply to a `%fact`, so the receiving ship must apply the fact and
     keep its own copy.
-  - **Bootstrap — remote-scry + subscription replay.** A new ship bootstraps by scriing
-    a seed ship's published catalog page over Gall remote-scry (format
-    `[%gx /[ship]/[agent]/[rev]//[path]`), then subscribes for live updates. The seed's
-    `/mar` files must be present on the bootstrap ship (mark validation happens on the
-    receiving ship before delivery). The single-fact leg rides a custom `%catalog-fact`
-    mark (`mar/catalog-fact`), decoded on the subscriber with `!< catalog-fact
-    q.cage.sign` (zapgal) — a custom mark keeps the vase intact across the wire, so no
-    cue-and-cast is needed (the canonical `app-school/8-subscriptions.md` pattern). The
-    bootstrap page is a `%grow` of a `catalog-page` (a list of facts) under `%noun`.
+  - **Bootstrap — poke-and-push.** A new ship bootstraps by poking a seed ship (a
+    `%poke` carrying the requester's own ship as a bare `@p` under `%noun`); the seed's
+    `+on-poke` answers by gifting its whole catalog page — one `%catalog-fact` per row —
+    as `%fact` gifts on the replication subscription path, which the requester (already
+    `%watch`ed on that path) applies through its existing `+on-agent` leg. No remote-scry,
+    no `%tune` roar, no `pki:jael`: Gall routes `%fact` gifts to existing subscribers of
+    the named path, and a poke recipient cannot reply to the poke sender, so the page rides
+    the subscription the requester opens *before* it pokes. The single-fact leg rides a
+    custom `%catalog-fact` mark (`mar/catalog-fact`), decoded on the subscriber with
+    `!< catalog-fact q.cage.sign` (zapgal) — a custom mark keeps the vase intact across
+    the wire, so no cue-and-cast is needed (the canonical `app-school/8-subscriptions.md`
+    pattern). The phase advances to `%replicating` on the first `%fact` received on
+    `/rep-catalog`, not on a gift.
   - **Delta catch-up on reconnect.** After a `%kick` (or a gap), the subscriber re-scries
     the seed's published delta page using the last-seen `updated_at` as a watermark, then
     re-subscribes. The update-log/delta-catchup pattern from `app-school-full-stack/1-types.md`
@@ -443,12 +447,16 @@ end-to-end (item 2), and the HTML form-POST path is confirmed end-to-end (item 1
 6. **Backup mechanism.** Copying the vase / ship data — the exact supported path is open.
 7. **Password hashing.** Moot — ship identity means no passwords. Recorded so the earlier
    concern (no argon2/PBKDF2 in stdlib, only the SHA-256 family) is not revisited.
-8. **Bootstrap page apply — deferred (M2 follow-up).** The remote-scry bootstrap card
-   (`%keen`) lands, but decoding the `%tune` gift's roar cage needs the `pki:jael` face,
-   which is not vendored in this standalone desk. The minimal receive logs the gift and
-   moves the phase; applying the bootstrapped page (and the pending-queue retry) is the
-   follow-up that vendors jael. A bootstrap page that never applied is not an acquired
-   catalog — the bootstrap roadmap box stays open until this lands.
+8. **Bootstrap — resolved by poke-and-push (M2).** The remote-scry bootstrap (`%keen` +
+   `%tune` roar) is **gone**: the gift-narrowing dead end below proved the roar cage could
+   not be decoded in this standalone desk (no `pki:jael`, and the wut.md narrowing rule does
+   not reach a leg-of-a-leg). Bootstrap was reworked as poke-and-push instead — a `%poke`
+   carrying the requester's ship, answered by the seed pushing its page as `%catalog-fact`
+   facts on the replication subscription path (design.md §4). No roar, no jael, no new
+   `mar/` file (the poke is plain `%noun`). The phase advances to `%replicating` on the
+   first `%fact` on `/rep-catalog`. Ship-verified: the agent boots, all five unit suites
+   pass, and the two-fake-ship integration test (`integration.py full`) confirms both live
+   convergence and poke-and-push bootstrap. The bootstrap roadmap box is ticked.
     The narrowing question is settled empirically, not by more doc reading: a ship probe
     (`tests/probe-narrowing.hoon`) tested three strategies for reaching the nested
     `gift:ames` → `%tune` limb — (a) head-only `?=` then a typed cast then a second `?=`,
@@ -459,5 +467,6 @@ end-to-end (item 2), and the HTML form-POST path is confirmed end-to-end (item 1
     union but leaves `q.sig` as the untouchable `gift:ames` fork, and a second `?=` on it is
     itself a `-find`. The only shape the compiler accepts is the one already in the agent's
     `%bind-foo` branch — a head-only `?=` with **no** limb access into the gift. Decoding
-    the roar therefore needs the `gift:ames` union exposed as a nameable face, which the
-    standalone desk lacks; that is the concrete blocker vendoring jael would remove.
+    the roar therefore needed the `gift:ames` union exposed as a nameable face, which the
+    standalone desk lacks; that concrete blocker is now moot — poke-and-push does not touch
+    the roar at all.

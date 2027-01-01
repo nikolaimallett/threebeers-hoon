@@ -173,7 +173,8 @@ def main():
         print(f'[int] PROBE |hi ~zod: {"PASS" if probe_ok else "FAIL"}')
 
         if mode == 'full' and probe_ok:
-            # bus subscribes to zod (bootstrap + watch cards)
+            # --- live convergence: bus subscribes to zod, zod publishes ---
+            # bus subscribes to zod (subscribe + bootstrap-poke cards)
             bus.send(':threebeers &replicate (silt ~[~zod])')
             bus.drain(3)
             # zod publishes a producer AFTER the subscription is established
@@ -191,6 +192,20 @@ def main():
             bus.send(':threebeers +dbug')
             conv = 'Miller' in bus.text()
             print(f'[int] CONVERGENCE (fact applied on bus): {"PASS" if conv else "FAIL"}')
+
+            # --- bootstrap: bus acquires zod's page via a poke ---
+            # bus has its own row (a producer); zod has Miller Lite. bus pokes
+            # zod for zod's catalog page; zod's %rep-bootstrap branch pushes the
+            # page as facts, and bus applies them. We verify bus now holds both
+            # its own row and zod's row (the page landed).
+            bus.send(":threebeers &noun [0x2 'Bus Pale Ale' %brewery ~ ~]")
+            bus.drain(3)
+            bus.send(':threebeers &replicate (silt ~[~zod])')
+            bus.drain(4)
+            time.sleep(3); bus.drain(2)
+            bus.send(':threebeers +dbug')
+            boot = ('Miller' in bus.text() and 'Bus Pale' in bus.text())
+            print(f'[int] BOOTSTRAP (page acquired on bus): {"PASS" if boot else "FAIL"}')
 
         if keep:
             print('[int] --keep: both ships alive; Ctrl-C to stop')
