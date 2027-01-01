@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here. Newest first.
 
+## 0.3.0
+
+The M2 federation core: catalog replication between ships, ship-verified
+with tests passing.
+
+- **Catalog replication**: producers, drinks, and tags replicate
+  agent-to-agent over Gall. Each row is one `%catalog-fact` fact on a
+  replication subscription path, decoded with `!<` (a custom mark keeps the
+  vase intact across the wire). Writes publish the new row as a fact.
+- **Bootstrap — poke-and-push**: a new ship pokes a peer with its own ship;
+  the peer answers by pushing its whole catalog page as facts on the
+  replication subscription path. No remote-scry, no roar, no jael. The
+  phase advances to `%replicating` on the first fact received.
+- **Never-drop queue**: a row that cannot apply yet (a dangling foreign
+  key) stays queued in `pending` with its reason, and is retried when its
+  prerequisite lands. A row is never silently dropped.
+- **Convergence**: append-only rows with client-generated ids, tombstone
+  deletes, and `merged_into` merge pointers. Two ships applying the same
+  facts converge regardless of arrival order; re-posts are idempotent.
+- **Tests**: 10 unit tests pin per-kind apply, idempotent re-post, stuck
+  collection, tombstone re-post, order-independence, and the pending-queue
+  retry leg. The two-fake-ship integration test confirms live convergence
+  and poke-and-push bootstrap end-to-end.
+
 ## 0.2.0
 
 The M1 core loop, single ship: check-ins, timeline, profile, search, detail
